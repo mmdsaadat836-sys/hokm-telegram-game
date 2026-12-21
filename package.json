@@ -1,13 +1,16 @@
 {
-  "name": "hokm-telegram-server",
-  "version": "0.1.0",
+  "name": "hokm-private-rooms",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.js", "dev": "node --watch server.js" },
-  "dependencies": {
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.21.2",
-    "socket.io": "^4.8.1"
+  "scripts": {
+    "test": "node --test",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "telegram:configure": "node configure-bot.mjs",
+    "test:integration": "node integration-local.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0",
+    "ws": "^8.18.0"
   }
 }
