@@ -133,7 +133,33 @@ test('rematch requires each human once; bots auto accept',async()=>{
  assert.equal(d.match,id);assert.equal(d.votes.length,1);
  await r.webSocketMessage(b,'{"type":"again"}');assert.notEqual(d.match,id);assert.equal(d.game.stage,'trump')
 });
-test('existing balances and purchases survive migration',async()=>{
+test('one-time balance reset preserves backup and purchases',async()=>{
  const c=new Ctx();await c.storage.put('wallet',{balance:117,owned:[1],day:0,history:[]});
- const w=await(await wallet(c.storage,{})).json();assert.equal(w.balance,117);assert.deepEqual(w.owned,[1])
+ const w=await(await wallet(c.storage,{})).json();assert.equal(w.balance,0);assert.equal((await c.storage.get('backup-v6')).balance,117);assert.deepEqual(w.owned,[1])
+});
+import {telegramWebhook} from './telegram.js';
+import {begin,call} from './club.js';
+test('bot start keyboard, admin isolation and menu replies',async()=>{
+ for(const id of [77,78]){
+ const messages=[];
+ async function send(text){
+ const req=new Request('https://example.org/api/telegram/webhook',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'secret'},body:JSON.stringify({message:{chat:{type:'private',id},from:{id,first_name:'Ali'},text}})});
+ const r=await telegramWebhook(req,{...env,OWNER_TELEGRAM_ID:'77',TELEGRAM_BOT_TOKEN:'fake',TELEGRAM_WEBHOOK_SECRET:'secret'},async(u,o)=>{messages.push(JSON.parse(o.body));return Response.json({ok:true,result:true})});
+ assert.equal(r.status,200)
+ }
+ await send('/start');assert.equal(messages.length,2);assert.match(messages[0].text,/رتبه جهانی/);
+ const rows=messages[0].reply_markup.keyboard.flat();assert.equal(rows.some(x=>x.text.includes('مدیریت')),id===77);
+ for(const x of rows)await send(x.text);
+ assert.equal(messages.length,2+rows.length)
+ }
+});
+test('fees refund failed starts and charge only people',async()=>{
+ const bank=(k,b={})=>call(env,'wallet:'+k,'wallet',b).then(r=>r.json());
+ await bank('alice',{action:'reward',op:'ref1'});
+ const room={env,sockets:()=>[],data:{fee:50,players:[{account:'alice'},{account:'bob'},{bot:true},{bot:true}]}};
+ assert.equal(await begin(room),false);assert.equal((await bank('alice')).balance,50);
+ await bank('bob',{action:'reward',op:'ref2'});
+ assert.equal(await begin(room),true);assert.equal((await bank('alice')).balance,0);
+ assert.equal((await bank('bob')).balance,0);
+ assert.equal((await post('queue',{fee:51,name:'A'})).status,400)
 });

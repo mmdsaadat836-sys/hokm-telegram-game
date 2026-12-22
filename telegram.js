@@ -1,3 +1,4 @@
+import {botMenu} from './menu.js';
 const enc = new TextEncoder();
 const hex = arr => [...new Uint8Array(arr)].map(x=>x.toString(16).padStart(2,'0')).join('');
 async function hmac(key, data) {
@@ -34,11 +35,20 @@ export async function telegramWebhook(req,env,fetcher=fetch){
   if(!equal(req.headers.get('X-Telegram-Bot-Api-Secret-Token'),env.TELEGRAM_WEBHOOK_SECRET))return new Response('Unauthorized',{status:401});
   const update=await req.json().catch(()=>null);const msg=update?.message;
   if(msg?.chat?.type!=='private'||!Number.isSafeInteger(msg.chat.id)||typeof msg.text!=='string')return new Response('OK');
-  const match=msg.text.match(/^\/(start|play)(?:@\w+)?(?:\s+(\d{6}))?\s*$/);
-  if(!match)return new Response('OK');
-  const origin=new URL(req.url).origin;const url=new URL('/',origin);
-  if(match[2])url.searchParams.set('room',match[2]);
-  try{await botAPI(env.TELEGRAM_BOT_TOKEN,'sendMessage',{chat_id:msg.chat.id,text:'به بازی حکم خوش آمدید! برای ایجاد اتاق یا بازی با دوستان، دکمه زیر را بزنید.',reply_markup:{inline_keyboard:[[{text:'♠️ شروع بازی حکم',web_app:{url:url.href}}]]}},fetcher);}
-  catch{return new Response('Bot delivery failed',{status:502});}
+  try{
+   const messages=await botMenu(msg,env,new URL(req.url).origin);
+   for(const item of messages)await botAPI(env.TELEGRAM_BOT_TOKEN,'sendMessage',{chat_id:msg.chat.id,...item},fetcher);
+  }catch{return new Response('Bot delivery failed',{status:502});}
   return new Response('OK');
+}
+export async function telegramSignature(raw,token){
+ try{
+  const data=new URLSearchParams(raw);
+  const sig=data.get('signature').replaceAll('-','+').replaceAll('_','/');
+  data.delete('signature');data.delete('hash');
+  const text=token.split(':')[0]+':WebAppData\n'+[...data].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>k+'='+v).join('\n');
+  const bytes=Uint8Array.from('e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d'.match(/../g),v=>parseInt(v,16));
+  const key=await crypto.subtle.importKey('raw',bytes,{name:'Ed25519'},false,['verify']);
+  return crypto.subtle.verify('Ed25519',key,Uint8Array.from(atob(sig),c=>c.charCodeAt(0)),enc.encode(text));
+ }catch{return false}
 }

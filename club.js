@@ -27,20 +27,36 @@ export function start(d,next=false){
 export async function identity(b,env){
  const user=await playerIdentity(b,env);
  const account=user.telegramId?'tg-'+user.telegramId:/^[a-f0-9-]{36}$/.test(b.guest||'')?'web-'+b.guest:null;
- return {...user,account,mode:b.mode==='520'?'520':'hokm',seat:b.seat};
+ return {...user,account,fee:b.fee??0,mode:b.mode==='520'?'520':'hokm',seat:b.seat};
 }
 export async function wallet(storage,b,now=Date.now()){
  
  let w=await storage.get('wallet'),dirty=!w;
- if(!w)w={balance:0,owned:[],history:[],ref:b.ref||null};
+ if(w&&!w.reset7){
+  const old=w.balance;
+  const backup=structuredClone(w);
+  w.balance=0;w.reset7=true;
+  if(old)w.history.unshift({amount:-old,label:'صفرسازی نسخه ۷',at:now});
+  await storage.put({'backup-v6':backup,wallet:w});dirty=true;
+ }
+ if(!w)w={reset7:true,balance:0,owned:[],history:[],ref:b.ref||null};
  if(!w.code){w.code=crypto.randomUUID().replaceAll('-','').slice(0,12);w.wins=0;w.losses=0;w.points=0;w.invites=0;w.recent=[];dirty=true}
  if(b.name&&w.name!==b.name){w.name=b.name;dirty=true}
  const {ref,...visible}=w;
  if(b.action==='admin')return json(visible);
  if(b.action==='adjust'&&(!Number.isSafeInteger(b.amount)||!b.amount||Math.abs(b.amount)>1000000||!b.reason?.trim?.()||!/^[-a-f0-9]{36}$/.test(b.op)))return json({error:'مقدار یا دلیل نامعتبر'},400);
- const event=['adjust','reward','finish'].includes(b.action)?b.action+':'+b.op:null;
+ if(['entry','return'].includes(b.action)&&(!Number.isSafeInteger(b.fee)||b.fee<1||!b.op))return json({error:'ورودی نامعتبر'},400);
+ const event=['entry','return','adjust','reward','finish'].includes(b.action)?b.action+':'+b.op:null;
  if(event&&await storage.get(event))return json({...visible,inviter:b.action==='finish'&&w.first===b.op?ref:null});
  function add(amount,label){w.balance+=amount;w.history.unshift({amount,label,at:now});w.history.length=Math.min(w.history.length,40);dirty=true}
+ if(b.action==='entry'){
+  if(w.balance<b.fee)return json({error:'سکه کافی نیست'},409);
+  add(-b.fee,'ورودی مسابقه');
+ }
+ if(b.action==='return'){
+  if(!await storage.get('entry:'+b.op))return json({error:'پرداخت یافت نشد'},409);
+  add(b.fee,'بازگشت ورودی');
+ }
  if(b.action==='adjust'){
   if(w.balance+b.amount<0)return json({error:'موجودی کافی نیست'},409);
   add(b.amount,'اصلاح مدیریت · '+b.reason.trim().slice(0,64));
@@ -82,4 +98,29 @@ export async function enqueue(room,b){
  const until=Date.now()+60000;
  const data=await create(room.env,{...b,world:true,until});
  await store.put('queue',{code:data.code,until});return json(data)
+}
+
+export async function canEnter(env,b){
+ if(!b.fee)return true;
+ if(!b.telegramId||!b.account)return false;
+ const r=await call(env,'wallet:'+b.account,'wallet',{});
+ return r.ok&&(await r.json()).balance>=b.fee;
+}
+export async function begin(room){
+ const d=room.data;
+ if(!d.fee){start(d);return true}
+ const op=crypto.randomUUID(),charged=[];
+ try{
+  for(const p of d.players.filter(p=>!p.bot)){
+   const r=await call(room.env,'wallet:'+p.account,'wallet',{action:'entry',op,fee:d.fee});
+   if(!r.ok)throw Error('موجودی کافی نیست');
+   charged.push(p)
+  }
+ }catch{
+  for(const p of charged)await call(room.env,'wallet:'+p.account,'wallet',{action:'return',op,fee:d.fee});
+  for(const ws of room.sockets())room.send(ws,{type:'error',message:'شروع نشد. موجودی همه بازیکنان را بررسی کنید.'});
+  if(d.world&&!d.game){d.cancelled=true;delete d.until}
+  d.votes=[];return false
+ }
+ start(d);return true
 }
