@@ -3,21 +3,21 @@ function random(n){const a=new Uint32Array(1);const limit=2**32-(2**32%n);do{cry
 export function newRound(score=[0,0],hakem=random(4)){
  const d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({s,r,id:s*20+r});
  for(let i=d.length-1;i>0;i--){const j=random(i+1);[d[i],d[j]]=[d[j],d[i]];}
- return {score,hakem,hands:Array.from({length:4},(_,p)=>d.slice(p*13,p*13+13)),trump:null,tricks:[0,0],trick:[],stage:'trump',turn:hakem,winner:null,last:null};
+ return {piles:[0,0,0,0],deadline:Date.now()+15000,score,hakem,hands:Array.from({length:4},(_,p)=>d.slice(p*13,p*13+13)),trump:null,tricks:[0,0],trick:[],stage:'trump',turn:hakem,winner:null,last:null};
 }
 export function legal(g,p){const h=g.hands[p];if(!g.trick.length)return h;const same=h.filter(c=>c.s===g.trick[0].card.s);return same.length?same:h;}
 export function winner(g){return g.trick.reduce((b,t)=>t.card.s===b.card.s&&t.card.r>b.card.r||t.card.s===g.trump&&b.card.s!==g.trump?t:b).p;}
 export function action(g,p,m){
- if(m.type==='trump'){if(g.stage!=='trump'||p!==g.hakem||!Number.isInteger(m.s)||m.s<0||m.s>3)throw Error('انتخاب حکم نامعتبر است.');g.trump=m.s;g.stage='play';g.turn=g.hakem;return;}
- if(m.type==='play'){if(g.stage!=='play'||g.turn!==p)throw Error('نوبت شما نیست.');const c=legal(g,p).find(c=>c.id===m.id);if(!c)throw Error('این کارت مجاز نیست.');g.hands[p]=g.hands[p].filter(x=>x.id!==c.id);g.trick.push({p,card:c});if(g.trick.length===4){g.stage='collect';g.turn=-1;g.collectAt=Date.now()+1400;}else g.turn=(p+1)%4;return;}
+ if(m.type==='trump'){if(g.stage!=='trump'||p!==g.hakem||!Number.isInteger(m.s)||m.s<0||m.s>3)throw Error('انتخاب حکم نامعتبر است.');g.deadline=Date.now()+10000;g.trump=m.s;g.stage='play';g.turn=g.hakem;return;}
+ if(m.type==='play'){if(g.stage!=='play'||g.turn!==p)throw Error('نوبت شما نیست.');const c=legal(g,p).find(c=>c.id===m.id);if(!c)throw Error('این کارت مجاز نیست.');g.deadline=Date.now()+10000;g.hands[p]=g.hands[p].filter(x=>x.id!==c.id);g.trick.push({p,card:c});if(g.trick.length===4){g.stage='collect';g.turn=-1;g.collectAt=Date.now()+1400;}else g.turn=(p+1)%4;return;}
  throw Error('درخواست نامعتبر.');
 }
 export function collect(g){
- if(g.stage!=='collect')return; const w=winner(g);g.tricks[TEAM(w)]++;g.last=w;g.trick=[];delete g.collectAt;
+ if(g.stage!=='collect')return; const w=winner(g);g.tricks[TEAM(w)]++;g.deadline=Date.now()+10000;(g.piles??=[0,0,0,0])[w]++;g.last=w;g.trick=[];delete g.collectAt;
  if(g.tricks[TEAM(w)]===7){const t=TEAM(w);const pts=g.tricks[1-t]===0?2:1;g.score[t]+=pts;g.winner=t;g.points=pts;if(TEAM(g.hakem)!==t)g.hakem=(g.hakem+1)%4;g.stage=g.score[t]>=7?'finished':'end';g.turn=-1;}
  else{g.stage='play';g.turn=w;}
 }
 export function view(g,p){
- if(!g)return null;return {score:g.score,hakem:g.hakem,trump:g.trump,tricks:g.tricks,trick:g.trick,stage:g.stage,turn:g.turn,winner:g.winner,points:g.points,last:g.last,
+ if(!g)return null;return {piles:g.piles,deadline:g.deadline,score:g.score,hakem:g.hakem,trump:g.trump,tricks:g.tricks,trick:g.trick,stage:g.stage,turn:g.turn,winner:g.winner,points:g.points,last:g.last,
   hand:g.stage==='trump'?(p===g.hakem?g.hands[p].slice(0,5):[]):g.hands[p],counts:g.hands.map(h=>g.stage==='trump'?5:h.length)};
 }
