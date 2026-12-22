@@ -1,0 +1,66 @@
+import {playerIdentity} from './telegram.js';
+import {newRound} from './game.js';
+import {round520} from './five.js';
+export const packs=[
+ ['کری‌خوان',500,['شروع کنیم یا هنوز گرم نکردی؟','یه دست هم برای ما بذار!','من تازه رسیدم، تو چرا خسته‌ای؟','پیک اومد، سکوت شد!','حاکم کی بود یادم رفت!','این دست رو قاب بگیر','کارت خوب داری، حیف شد!','هنوز به برگشت امیدوارم، برای تو!','این یکی رو یادداشت کن','یه لبخند بزن، بازیه!']],
+ ['استاد کل‌کل',1000,['بچه هنوز این‌کاره نیستی!','اومدی بازی کنی یا تماشا؟','این همه فکر کردی همینو انداختی؟','با من بازی داری، حواست هست؟','زوده واسه جشن گرفتن','من جای تو بودم یه دور تمرین می‌کردم','حریفی یا طرفدارمی؟','کارتاتو بده من برات بازی کنم!','آروم‌تر، داری به ما کمک می‌کنی','این نقشه بود یا اشتباه شد؟']],
+ ['اعصاب‌خردکن',2000,['اینترنتت ضعیفه یا بازیت؟','بخش آموزشی از منوی اصلیه!','کاش اندازه کریت بازی می‌کردی','حریفت منم، چرا با یارت می‌جنگی؟','به کارتات فرصت دفاع بده!','با این فرمون تا فردا اینجاییم','تیمت خبر داره با مایی؟','بزرگ‌ترین رقیبت تصمیمات خودته','هر چی رشته کردی پیک شد','سکوتت از بازیت قوی‌تره!']],
+ ['سلطان کری',5000,['تاجو بذار زمین، سنگینه برات','این میز برات یه سایز بزرگه','ببرمت یا هنوز حرف داری؟','شانس هم ازت قطع امید کرد','تو حاکمی؟ پس چرا من دستور می‌دم؟','کوت شدی نگو مهمون بودم!','دستت خوب بود، صاحبش نه!','با این بازی داور هم یارته کمته','یه عکس بگیر، دیگه همچین دستی نمیاد','کلاس تمومه، مشقاتو بنویس!']]
+].map(([title,price,lines])=>({title,price,lines}));
+const first='Alex Liam Noah Oliver Leo Amir Sam Max Luca Henry James Mason Ben Owen Theo Ryan Finn Jack Kai Adam Aria Mia Emma Eva Ella Luna Nora Lily Ava Sofia Grace Mila Chloe Rose Ruby Zara Maya Sara Nina Ivy Eli David Dean Dylan Jacob John Hugo Ethan Luke Bella'.split(' ');
+export const names=first.flatMap(x=>'West Cole Hill Lane Stone Bell Hart Fox Ray Reed'.split(' ').map(y=>x+' '+y));
+export const json=(d,status=200)=>Response.json(d,{status,headers:{'cache-control':'no-store'}});
+export const call=(env,k,path,data)=>env.ROOMS.get(env.ROOMS.idFromName(k)).fetch('https://room.internal/'+path,{method:'POST',body:JSON.stringify(data)});
+export function person(b){return {id:crypto.randomUUID(),token:crypto.randomUUID()+crypto.randomUUID(),name:b.name,telegramId:b.telegramId||null,account:b.account,joined:Date.now()}}
+export function bot(d){
+ const used=new Set(d.players.map(p=>p.name));
+ const pool=names.filter(n=>!used.has(n));
+ return {bot:true,id:crypto.randomUUID(),name:pool[Math.floor(Math.random()*pool.length)]};
+}
+export function fill(d){while(d.players.length<4)d.players.push(bot(d))}
+export function start(d,next=false){
+ const g=next&&d.game?.stage==='end'?d.game:null;
+ d.replay=null;d.game=d.mode==='520'?round520(g):g?newRound(g.score,g.hakem):newRound();
+ delete d.until;
+}
+export async function identity(b,env){
+ const user=await playerIdentity(b,env);
+ const account=user.telegramId?'tg-'+user.telegramId:/^[a-f0-9-]{36}$/.test(b.guest||'')?'web-'+b.guest:null;
+ return {...user,account,mode:b.mode==='520'?'520':'hokm',seat:b.seat};
+}
+export async function wallet(storage,b,now=Date.now()){
+ const day=Math.floor((now+12600000)/86400000);
+ let w=await storage.get('wallet'),dirty=!w;
+ if(!w)w={balance:100,day,owned:[],history:[{at:now,amount:100,label:'هدیه ورود'}]};
+ function add(amount,label){w.balance+=amount;w.history.unshift({amount,label,at:now});w.history.length=Math.min(w.history.length,40);dirty=true}
+ if(w.day<day){w.day=day;add(10,'هدیه روزانه')}
+ if(b.action==='buy'){
+  const i=b.pack;
+  if(!Number.isInteger(i)||!packs[i])return json({error:'بسته نامعتبر'},400);
+  if(!w.owned.includes(i)){
+   if(w.balance<packs[i].price)return json({error:'سکه کافی نداری'},409);
+   add(-packs[i].price,packs[i].title);w.owned.push(i)
+  }
+ }
+ if(dirty)await storage.put('wallet',w);
+ return json(w)
+}
+export async function create(env,b){
+ for(let i=0;i<8;i++){
+  const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
+  const r=await call(env,code,'init',b);
+  if(r.ok)return {code,...await r.json()}
+ }
+ throw Error('اتاق ساخته نشد')
+}
+export async function enqueue(room,b){
+ const store=room.state.storage;
+ const last=await store.get('queue');
+ if(last?.until>Date.now()){
+  const r=await call(room.env,last.code,'join',{...b,world:true});
+  if(r.ok)return json({code:last.code,...await r.json()});
+ }
+ const until=Date.now()+60000;
+ const data=await create(room.env,{...b,world:true,until});
+ await store.put('queue',{code:data.code,until});return json(data)
+}
