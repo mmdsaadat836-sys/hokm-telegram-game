@@ -134,7 +134,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #top,#self{left:39%}#top{top:-5px}#self{bottom:-7px}#right,#left{top:48%;transform:translateY(-50%)}#left{left:-4%}#right{right:-4%}
 .seat .name{display:block;background:#081b1df2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px}
 .seat .n{margin:0;font-size:10px}
-.face{position:relative;margin:auto;width:clamp(34px,6dvh,52px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--tint,#f6cd7c) var(--pct,100%),#152b2c 0);box-shadow:0 2px 8px #0007}
+.face{position:relative;margin:auto;width:clamp(34px,6dvh,52px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--tint,#f6cd7c) var(--pct,0%),#152b2c 0);box-shadow:0 2px 8px #0007}
 .face b{display:grid;place-items:center;position:absolute;inset:3px;border-radius:50%;background:linear-gradient(150deg,#26615e,#112232);font-size:17px;color:#fff1c8;overflow:hidden}
 .face img{width:100%;height:100%;object-fit:cover}
 .face em{position:absolute;right:-9px;top:-9px;font:21px serif;color:#ffdb75;transform:rotate(19deg);text-shadow:0 1px 3px black}
@@ -191,7 +191,7 @@ dialog h2{color:var(--gold);margin:4px}
 
 <!-- صفحه اصلی -->
 <main id="menu">
-<div class="tools"><button onclick="account5()">🪙 <b id="balance">…</b> ＋</button><button onclick="profile()">پروفایل من</button><button class="music" onclick="music()">♫ پخش آهنگ</button></div>
+<div class="tools"><button onclick="account5()">🪙 سکه <b id="balance">…</b> ＋</button><button onclick="profile()">پروفایل من</button><button class="music" onclick="music()">♫ پخش آهنگ</button></div>
 <div class="crest"><i style="--a:-24deg">♥</i><i style="--a:24deg">♦</i><i style="--a:0deg">♠</i></div>
 <h1>رقابت حکم</h1>
 <button class="mode primary" onclick="choose5('world')"><strong>◎</strong><b>رقابت جهانی</b><span>پیدا کردن هم‌بازی · حداکثر یک دقیقه</span></button>
@@ -215,6 +215,7 @@ dialog h2{color:var(--gold);margin:4px}
   <p id="roomIntro">با ساخت اتاق، یک کد شش‌رقمی دریافت می‌کنید. دوستانتان با همان کد وارد می‌شوند.</p>
   <div id="roomForm" style="background:#0005;border-radius:14px;padding:16px;margin:16px 0">
     <input id="playerName" maxlength="20" placeholder="نام بازیکن" value="بازیکن" style="width:100%;padding:13px;border-radius:9px;border:0;font:inherit;margin-bottom:10px">
+    <label>ورودی هر نفر · صفر برای اتاق رایگان<input id="fee7" inputmode="numeric" maxlength="7" placeholder="مثلاً ۵۰ سکه"></label>
     <button class="go" onclick="createPrivateRoom()">ساخت اتاق جدید</button>
     <hr style="border-color:#ffffff30;margin:18px 0">
     <input id="roomCodeInput" maxlength="6" placeholder="کد اتاق" inputmode="numeric" style="width:100%;padding:13px;border-radius:9px;border:0;font:inherit;text-align:center;letter-spacing:4px">
@@ -355,7 +356,9 @@ function choose(p){
  const {id}=engine5.botAction({...G,turn:p});
  return G.hands[p].find(c=>c.id===id)
 }
-function waitBot6(){later(aiMove,engine5.think(G,G.turn))}
+function waitBot6(fn=aiMove,delay=engine5.think(G,G.turn)){
+ G.deadline=Date.now()+delay;G.duration=delay;later(fn,delay)
+}
 /* ---------- جریان بازی ---------- */
 function startGame(){
  $('book5').classList.add('hide');$('bid5').innerHTML='';
@@ -383,7 +386,7 @@ function newRound(){
   render();
   dealFly(5, () => {
     G.stage = 'trump'; G.chooserAnim = true; render();
-    if (G.hakem !== 0) later(() => setTrump(aiTrump(G.first5)), 1700+Math.random()*1800);
+    if (G.hakem !== 0) waitBot6(() => setTrump(aiTrump(G.first5)), 1700+Math.random()*1800);
   });
 }
 function setTrump(s){
@@ -558,12 +561,21 @@ function closePrivateRoom(){
 }
 function escapeRoomText(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function roomName(){return $('playerName').value.trim().slice(0,20)||'بازیکن';}
-async function enterRoom(code){
+let stake7=0;
+function accept7(n,mode){
+ return !n||confirm((mode==='520'?'۵۲۰':'حکم')+' · ورودی هر نفر '+fa5(n)+' سکه در شروع مسابقه. ربات‌ها رایگان‌اند. این هزینه جایزه و ارزش نقدی ندارد. ادامه می‌دهی؟')
+}
+function again7(){if(accept7(state.fee,state.mode))sendRoom({type:'again',fee:state.fee})}
+async function enterRoom(code,approved=0){
  if(busy||session)return;busy=true;$('roomError').textContent='در حال اتصال...';
- try{const r=await fetch(world5?'/api/queue':code?'/api/rooms/'+code+'/join':'/api/rooms',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:roomName(),mode:mode5,seat:$('seat5').value,...auth5()})});const d=await r.json();if(!r.ok)throw Error(d.error||'خطای سرور');saveSession({code:code||d.code,token:d.token,world:world5});connectRoom();}
+ try{const r=await fetch(world5?'/api/queue':code?'/api/rooms/'+code+'/join':'/api/rooms',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:roomName(),fee:code?approved:stake7,mode:mode5,seat:$('seat5').value,...auth5()})});const d=await r.json();if(r.status===428&&code&&d.fee!==approved){if(!accept7(d.fee,d.mode))throw Error('ورود لغو شد');busy=false;return await enterRoom(code,d.fee)}if(!r.ok)throw Error(d.error||'خطای سرور');saveSession({code:code||d.code,token:d.token,world:world5});connectRoom();}
  catch(e){$('roomError').textContent=e.message;}finally{busy=false;}
 }
-function createPrivateRoom(){enterRoom();}
+function createPrivateRoom(){
+ const n=$('fee7').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)%16);
+ if(!/^\d{0,7}$/.test(n)||+n>1000000)return $('roomError').textContent='ورودی بین صفر و یک میلیون سکه است';
+ stake7=+n;if(accept7(stake7,mode5))enterRoom()
+}
 function joinPrivateRoom(){const code=$('roomCodeInput').value.trim().replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));if(!/^\d{6}$/.test(code)){$('roomError').textContent='کد شش رقمی وارد کنید.';return;}enterRoom(code);}
 function connectRoom(){
  if(!session)return;world5=!!session.world;clearTimeout(retry);const protocol=location.protocol==='https:'?'wss:':'ws:';
@@ -593,20 +605,20 @@ function initTelegram(){
 }
 function applyRoomState(m){
  state=m;mode5=m.mode||'hokm';world5=!!m.world;
- $('roomTitle').textContent=(world5?'رقابت جهانی':'اتاق خصوصی')+' · '+modeName();
+ $('roomTitle').textContent=(world5?'رقابت جهانی':'اتاق خصوصی')+' · '+modeName()+(m.fee?' · '+fa5(m.fee)+' سکه':' · رایگان');
  $('invite5').classList.toggle('hide',world5);$('startRoomBtn').classList.toggle('hide',world5);
  const n=m.players.filter(p=>p.online).length;
  $('roomPlayers').innerHTML=Array.from({length:4},(_,i)=>{const p=m.players[i];return '<div><b>'+ (p?escapeRoomText(p.name)+(p.bot?' · ربات':p.online?' 🟢':' ⚪'):'در انتظار…')+'</b><span>'+['میزبان','رقیب','هم‌تیمی میزبان','رقیب'][i]+'</span></div>';}).join('');
- $('roomStatus').textContent=world5?'جست‌وجوی بازیکن…':m.players.filter(p=>!p.bot&&p.online).length+' بازیکن حاضر';
+ $('roomStatus').textContent=m.cancelled?'شروع لغو شد. از اتاق خارج شو.':world5?'جست‌وجوی بازیکن…':m.players.filter(p=>!p.bot&&p.online).length+' بازیکن حاضر';
  $('startRoomBtn').disabled=!(m.host&&n===4&&!m.game);
  $('startRoomBtn').textContent=m.host?'شروع بازی':'منتظر میزبان';
  $('watch').disabled=!m.host;$('watch').checked=m.watch;
  if(!m.game){$('bid5').innerHTML='';G=null;$('overlay').classList.add('hide');$('game').classList.add('hide');$('lobby').classList.remove('hide');return;}
  $('hintBtn').classList.toggle('hide',!practice5);
  const g=m.game, me=m.seat, rel=p=>p<0?-1:(p-me+4)%4, abs=p=>(p+me)%4, team=me%2;
- const old=G;const connected=n===4;
+ const old=G;if(m.fee&&(!old||old.stage==="finished"&&g.stage!=="finished"))sync5().catch(()=>{});const connected=n===4;
  NAMES.splice(0,4,'شما',m.players[abs(1)].name,m.players[abs(2)].name,m.players[abs(3)].name);
- G={mode:g.mode,legal:g.legal,bidCount:g.bids?.length,online:true,piles:[0,1,2,3].map(p=>g.piles?.[abs(p)]||0),deadline:g.deadline,dealAnim:old?.stage==="trump"&&g.stage==="play",connected,id:++uid,score:[g.score[team],g.score[1-team]],tricks:[g.tricks[team],g.tricks[1-team]],hakem:rel(g.hakem),turn:rel(g.turn),trump:g.trump,stage:g.stage,first5:g.hand,hands:[g.hand,[],[],[]],counts:[0,1,2,3].map(p=>g.counts[abs(p)]),trick:g.trick.map(t=>({p:rel(t.p),card:t.card,fresh:!old?.trick?.some(x=>x.card.id===t.card.id)})),hint:null,msg:null};
+ G={mode:g.mode,legal:g.legal,bidCount:g.bids?.length,online:true,piles:[0,1,2,3].map(p=>g.piles?.[abs(p)]||0),deadline:g.deadline,duration:old?.deadline===g.deadline?old.duration:Math.max(1,g.deadline-Date.now()),dealAnim:old?.stage==="trump"&&g.stage==="play",connected,id:++uid,score:[g.score[team],g.score[1-team]],tricks:[g.tricks[team],g.tricks[1-team]],hakem:rel(g.hakem),turn:rel(g.turn),trump:g.trump,stage:g.stage,first5:g.hand,hands:[g.hand,[],[],[]],counts:[0,1,2,3].map(p=>g.counts[abs(p)]),trick:g.trick.map(t=>({p:rel(t.p),card:t.card,fresh:!old?.trick?.some(x=>x.card.id===t.card.id)})),hint:null,msg:null};
  if(g.stage==='end'||g.stage==='finished'){const won=g.winner===team;if(!g.mode&&old?.stage==='collect')result(won,g.points===2);G.msg={title:g.stage==='finished'?(won?'تیم شما برنده شد':'تیم حریف برنده شد'):(won?'این دور رو بردی!':'این دور رو باختی'),text:'تیم '+(won?'شما':'حریف')+' '+g.points+' امتیاز گرفت. نتیجه: '+G.score.join(' - ')+(m.host?'':'؛ منتظر میزبان بمانید.'),btn:g.stage==='finished'?'بازی جدید':'دور بعد',act:m.host?'roomNext()':null};}
  if(G.msg&&g.mode==='520'){
   const row=g.log.at(-1),v=row.delta[team];
@@ -619,7 +631,7 @@ function applyRoomState(m){
  if(g.stage==='finished'&&!practice5){
   const votes=m.votes||[],n=m.players.filter(x=>!x.bot).length;
   G.msg.text=G.msg.text.replace('؛ منتظر میزبان بمانید.','').replace(' · منتظر میزبان','')+' · بازی مجدد '+votes.length+' از '+n;
-  G.msg.act=votes.includes(me)?null:"sendRoom({type:'again'})";G.msg.btn='درخواست بازی مجدد';
+  G.msg.act=votes.includes(me)?null:"again7()";G.msg.btn='درخواست بازی مجدد';
   if(old?.stage!=='finished')sync5().catch(()=>{});
  }
  event6(old,g);render();display5(m,old);
@@ -671,16 +683,18 @@ function result(win,kot){stats.rounds++;if(win){stats.wins++;if(kot)stats.kot++}
 function localStats(){popup('کارنامه من','<p>دورهای کامل روی این دستگاه، شامل تمرین</p><p>برد '+stats.wins+' • باخت '+(stats.rounds-stats.wins)+' • '+Math.round(100*stats.wins/(stats.rounds||1))+'٪ برد</p><p>'+[[stats.wins,'اولین برد'],[stats.kot,'کوت'],[stats.wins>=10,'ده برد']].map(([v,n])=>(v?'🏅':'🔒')+n).join('　')+'</p>')}
 function clock(){
  const p=G.stage==='trump'?G.hakem:['play','bid'].includes(G.stage)?G.turn:-1;
- if(!G.online&&G.clockKey!==G.stage+p){G.clockKey=G.stage+p;G.deadline=Date.now()+(G.stage==='trump'?15000:10000)}
+ if(!G.online&&G.clockKey!==G.stage+p){G.clockKey=G.stage+p;G.duration=null;G.deadline=Date.now()+(G.stage==='trump'?15000:10000)}
  G.active=p;
 }
-setInterval(()=>{
+requestAnimationFrame(function ring7(){
+ requestAnimationFrame(ring7);
  if(!G||!(G.active>=0)||!G.deadline)return;
  const ms=Math.max(0,G.deadline-Date.now()),f=$(faces[G.active]).querySelector('.face');
- f?.style.setProperty('--pct',Math.min(100,ms/(G.stage==='bid'?300:G.stage==='trump'?150:100))+'%');if(ms<3000)f?.style.setProperty('--tint','#ff6355');
+ const pct=Math.min(100,100*ms/(G.duration||(G.stage==='bid'?30000:G.stage==='trump'?15000:10000)));
+ f?.style.setProperty('--pct',pct+'%');f?.style.setProperty('--tint',pct>50?'#50e6a0':pct>23?'#f6cd7c':'#ff6355');
  if($('seconds'))$('seconds').textContent=Math.ceil(ms/1000);
  if(!ms&&!G.online&&G.active===0){if(G.stage==='trump')setTrump(aiTrump(G.first5));else humanPlay(lowest(legalCards(0)).id)}
-},100);
+});
 async function watchRoom(){
  const code=$('roomCodeInput').value.trim().replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
  if(!/^\d{6}$/.test(code))return $('roomError').textContent='کد شش رقمی وارد کنید';
@@ -875,9 +889,12 @@ async function load5(){
  try{await Promise.all([sync5(),fetch('/api/packs').then(r=>r.json()).then(v=>packs5=v)])}
  catch{$('balance').textContent='تلاش دوباره'}
 }
+function coinInfo7(buy){
+ popup(buy?'خرید سکه':'فروش سکه',(buy?'<p>خرید سکه فعلاً فعال نیست. برای سؤال درباره حساب با پشتیبانی تماس بگیر.</p><a href="https://t.me/MMD6525" target="_blank" rel="noopener">@MMD6525</a>':'<p>سکه فقط داخل بازی استفاده می‌شود. فروش و برداشت نقدی فعال نیست. اطلاعات بانکی ارسال نکن.</p>')+'<p><button onclick="account5()">بازگشت به سکه‌ها</button></p>')
+}
 function account5(){
  if(!wallet5){load5();return toast('در حال دریافت موجودی…')}
- popup('🪙 '+fa5(wallet5.balance)+' سکه','<p>هر دعوت موفق ۵۰ سکه دارد. لینک دعوت در پروفایل توست.</p><p>سکه‌ها فقط برای خرید بسته‌های بازی هستند.</p><a href="https://t.me/MMD6525" target="_blank" rel="noopener">پشتیبانی حساب · @MMD6525</a><h3>گردش اخیر</h3>'+wallet5.history.map(x=>'<div class="line"><span>'+new Date(x.at).toLocaleDateString('fa-IR')+' · '+escapeRoomText(x.label)+'</span><b dir="ltr">'+fa5(x.amount)+'</b></div>').join(''))
+ popup('🪙 '+fa5(wallet5.balance)+' سکه','<p>هر دعوت موفق ۵۰ سکه دارد. لینک دعوت در پروفایل توست.</p><button onclick="coinInfo7(true)">خرید سکه</button> <button onclick="coinInfo7(false)">فروش سکه</button><h3>گردش اخیر</h3>'+wallet5.history.map(x=>'<div class="line"><span>'+new Date(x.at).toLocaleDateString('fa-IR')+' · '+escapeRoomText(x.label)+'</span><b dir="ltr">'+fa5(x.amount)+'</b></div>').join(''))
 }
 function shop5(inGame=false){
  if(!wallet5||!packs5.length){load5();return toast('فروشگاه در حال اتصال است. دوباره امتحان کن')}
@@ -897,7 +914,16 @@ function choose5(kind){
  if(kind!=='practice'&&saved())return popup('میز قبلی','<p>هنوز یک نشست ذخیره‌شده داری.</p><button onclick="close5();openPrivateRoom()">بازگشت به میز</button><button onclick="saveSession(null);choose5(\''+kind+'\')">فراموش کردن نشست</button>');
  popup(({practice:'تمرین',world:'رقابت جهانی',private:'بازی با دوستان'})[kind],'<p>کدوم بازی رو می‌خوای؟</p>'+['hokm','520'].map((v,i)=>'<button class="pack" onclick="go5(\''+kind+'\',\''+v+'\')"><b>'+(i?'۵۲۰':'حکم')+'</b><span>'+(i?'♠':'♛')+'</span><small>'+(i?'پیک ثابت، دو جوکر و هشت اجبار':'دو تیم، یک حاکم و هفت امتیاز')+'</small></button>').join('')+(kind==='world'?'<p>تا ۶۰ ثانیه برای پیدا شدن بازیکن صبر می‌کنیم. هوش مصنوعی جای خالی رو پر می‌کنه.</p>':''))
 }
-function go5(kind,mode){
+function go5(kind,mode,fee=null){
+ if(kind==='world'&&fee===null){
+  popup('رقابت جهانی · '+(mode==='520'?'۵۲۰':'حکم'),'<p>ورودی هر نفر در شروع مسابقه کسر می‌شود. سکه مجازی است و میز جایزه نقدی یا سکه‌ای ندارد.</p>'+[0,100,500,1000].map(n=>'<button class="pack" data-fee="'+n+'"><b>'+(n?fa5(n)+' سکه':'رایگان')+'</b><span>'+(n&&(!wallet5?.verified||wallet5.balance<n)?'نیاز به موجودی':'ورود ←')+'</span></button>').join('')+'<p id="feeHint"></p>');
+  for(const el of $('info').querySelectorAll('[data-fee]'))el.onclick=()=>{
+   const n=+el.dataset.fee;
+   if(n&&(!wallet5?.verified||wallet5.balance<n))return $('feeHint').textContent='حساب تلگرام با موجودی کافی لازم است.';
+   if(accept7(n,mode))go5(kind,mode,n)
+  };return
+ }
+ stake7=fee||0;$('fee7').value='';
  close5();mode5=mode;world5=kind==='world';
  if(kind==='practice'){if(mode==='hokm')startGame();else train5();return}
  openPrivateRoom();$('roomTitle').textContent=(world5?'رقابت جهانی':'اتاق خصوصی')+' · '+modeName();
@@ -911,8 +937,9 @@ function train5(previous){
 }
 function run5(){
  const {g,players}=practice5;
+ const wait=g.stage==='collect'?1400:g.stage==='redeal'?3250:g.turn===0?Math.max(0,g.deadline-Date.now()):g.turn>0?engine5.think(g,g.turn):0;
+ if(g.turn>0&&['play','bid'].includes(g.stage))g.deadline=Date.now()+wait;
  applyRoomState({seat:0,players,host:true,mode:'520',game:engine5.view(g,0)});
- const wait=g.stage==='collect'?1400:g.stage==='redeal'?3250:g.turn===0?Math.max(0,g.deadline-Date.now()):engine5.think(g,g.turn);
  if(['end','finished'].includes(g.stage))return;
  later(()=>{
   if(!practice5||g!==practice5.g||g.stage==='finished')return;
@@ -975,7 +1002,7 @@ function invite6(){
  $('shareLink6').onclick=()=>tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('بیا حکم و ۵۲۰ بازی کنیم!'))
 }
 function board6(){
- popup('برترین‌های رقابت جهانی','<p>برد یا باخت در میز چهار بازیکن واقعی ۳۰ امتیاز و در میز دارای ربات ۱۰ امتیاز دارد. امتیاز از صفر کمتر نمی‌شود.</p>'+
+ popup('برترین‌های رقابت جهانی','<p>رتبه شما · '+(wallet5.rank?fa5(wallet5.rank):'بدون رتبه')+'</p><p>برد یا باخت در میز چهار بازیکن واقعی ۳۰ امتیاز و در میز دارای ربات ۱۰ امتیاز دارد. امتیاز از صفر کمتر نمی‌شود.</p>'+
  (wallet5.board.map((x,i)=>'<div class="line"><span>'+fa5(i+1)+' · '+(x.code===wallet5.code?'شما':x.code)+'</span><b>'+league6(x.points)+' · '+fa5(x.points)+'</b></div>').join('')||'هنوز نتیجه‌ای ثبت نشده'))
 }
 async function manage6(body){
@@ -1049,7 +1076,12 @@ for(const ev of ['pointerdown','touchend','keydown','click'])document.addEventLi
 document.addEventListener('visibilitychange',()=>{if(touched6)runMusic6()});
 musicLabel();
 
-initTelegram();load5();
+initTelegram();load5().then(()=>{
+ if(!wallet5||session)return;
+ const panel=new URLSearchParams(location.search).get('panel');
+ const pages={shop:()=>shop5(),admin:()=>wallet5.admin&&admin6(),wallet:account5,board:board6,profile,invite:invite6};
+ if(Object.hasOwn(pages,panel))pages[panel]()
+});
 </script>
 </body>
 </html>
