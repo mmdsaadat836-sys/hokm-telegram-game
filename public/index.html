@@ -62,7 +62,7 @@ button.card.hint{transform:translateY(-14px);box-shadow:0 0 0 3px #5fe3a1,0 2px 
 
 html,body{overflow-x:hidden}
 /* انیمیشن‌ها */
-button.card{transition:transform .15s ease,filter .2s}
+button.card.picked{transition:transform .12s ease}
 .pc{transition:transform .4s ease-in,opacity .4s ease-in}
 .pc.fly{animation:fly .32s cubic-bezier(.2,.8,.3,1) backwards}
 .s0 .pc{--fx:0px;--fy:120px}
@@ -162,7 +162,7 @@ dialog h2{color:var(--gold);margin:4px}
 .back{background:repeating-linear-gradient(45deg,#073938 0 3px,#245953 3px 6px);border-color:#ffdb89}
 @media(max-height:660px){.face{width:31px}.seat .n{display:none}#game{padding:4px}.bar{padding:4px}.status{min-height:18px;margin:1px}#center{inset:22% 21%}#hand{height:118px}}
 
-#hand .card.picked,#hand .card.hint{z-index:30!important}#hand .card{direction:ltr}#hand .card.picked{pointer-events:auto}</style>
+#hand .card.picked,#hand .card.hint{z-index:30!important}#hand .card{direction:ltr}#hand .card.picked{pointer-events:auto}#hand .card.trump{border:2px solid #f6bb40}#hand .card.picked.hint{box-shadow:0 0 0 3px #76eec4}</style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -410,6 +410,7 @@ function play(p, card){
   G.hands[p] = G.hands[p].filter(c => c.id !== card.id);
   G.trick.push({p, card, fresh: true});
   G.hint = null;
+  if(card.s===G.trump)buzz();
   SFX.card();
   if (G.trick.length === 4){
     G.turn = -1; render();
@@ -586,6 +587,7 @@ function applyRoomState(m){
  if(g.stage==='end'||g.stage==='finished'){const won=g.winner===team;if(old?.stage==='collect')result(won,g.points===2);G.msg={title:g.stage==='finished'?(won?'تیم شما برنده شد':'تیم حریف برنده شد'):(won?'این دور رو بردی!':'این دور رو باختی'),text:'تیم '+(won?'شما':'حریف')+' '+g.points+' امتیاز گرفت. نتیجه: '+G.score.join(' - ')+(m.host?'':'؛ منتظر میزبان بمانید.'),btn:g.stage==='finished'?'بازی جدید':'دور بعد',act:m.host?'roomNext()':null};}
  $('menu').classList.add('hide');$('lobby').classList.add('hide');$('game').classList.remove('hide');$('networkStatus').classList.remove('hide');$('networkStatus').textContent=connected?'اتاق '+session.code+' · ۴ بازیکن متصل':'منتظر اتصال مجدد بازیکنان...';
  $('mute').textContent=muted?'🔇':'🔊';render();
+ if(G.trick.some(t=>t.fresh&&t.card.s===G.trump))buzz();
  if(old?.stage==='trump'&&g.stage==='play'){buzz();SFX.trump()}
  if(G.stage==='collect')later(()=>{const w=trickWinner(G.trick).p;$('center').className='sweep-'+w;$('status').textContent='برنده دست · '+NAMES[w]},800);
  if(!connected&&m.abandoned)$('networkStatus').textContent='بازیکن برنگشت. می‌توانید به اتاق برگردید.';
@@ -623,7 +625,7 @@ handEl.onpointermove=e=>{
  if(!drag||drag.id!==e.pointerId)return;
  const dy=e.clientY-drag.y,dx=e.clientX-drag.x;
  if(Math.abs(dx)+Math.abs(dy)>9)drag.again=false;
- if(dy>-24&&Math.abs(dx)>7){
+ if(Math.abs(dy)<16&&Math.abs(dx)>7){
  const x=e.clientX-handEl.getBoundingClientRect().left;
  const b=Array.from(handEl.children).reverse().find(c=>parseFloat(c.style.getPropertyValue('--x'))<=x);
  if(b&&!b.disabled&&b!==drag.b){drag.b.classList.remove('picked','moving');drag.b.style.removeProperty('transform');drag.b=b;b.classList.add('picked');drag.x=e.clientX}
@@ -635,7 +637,7 @@ handEl.onpointercancel=clearPick;
 handEl.onpointerup=e=>{
  if(!drag||drag.id!==e.pointerId)return;
  const {b,again,y}=drag;drag=null;b.style.removeProperty('transform');b.classList.remove('moving');
- if(again||(e.clientY<handEl.getBoundingClientRect().top&&y-e.clientY>45)){clearPick();humanPlay(Number(b.dataset.id))}
+ if((again&&Math.abs(e.clientY-y)<12)||(e.clientY<handEl.getBoundingClientRect().top&&y-e.clientY>45)){clearPick();humanPlay(Number(b.dataset.id))}
 };
 const statsKey='hokm4-'+(tg?.initDataUnsafe?.user?.id||'guest');
 let stats={rounds:0,wins:0,kot:0};try{Object.assign(stats,JSON.parse(localStorage.getItem(statsKey)))}catch{}
