@@ -101,33 +101,79 @@ button.card{transition:transform .15s ease,filter .2s}
 
 body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)} #lobby input{max-width:100%} #lobby .go{background:var(--gold);color:#182a22;border:0;border-radius:10px;padding:12px 18px;font-weight:bold;margin:8px 0} #roomPlayers{display:grid;grid-template-columns:1fr 1fr;gap:8px} #roomPlayers div{padding:10px;background:#ffffff12;border-radius:8px} #networkStatus{font-size:12px;text-align:center;color:#ffcc91;min-height:18px}
 #lobby .go:disabled{opacity:.4;cursor:not-allowed}
-</style>
+:root{--gold:#ffda86;--deep:#081f21;--paper:#fffaf0;--red:#c82944;--black:#152633}
+body{background:radial-gradient(ellipse at 50% 26%,#155044,#09292a 46%,#041518 95%);min-height:100dvh}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#menu{padding:20px 20px 32px;max-width:470px}
+.tools,.line{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tools button,.line button,dialog button,#extras button{background:#ffffff0d;border:1px solid #c2e7d335;color:#fff3d3;border-radius:14px;padding:10px 13px;font-size:14px}
+.crest{height:clamp(116px,23vh,210px);position:relative;direction:ltr;margin:18px auto 0}
+.crest i{position:absolute;bottom:6%;left:50%;height:88%;aspect-ratio:.71;transform:translateX(-50%) rotate(var(--a));transform-origin:50% 105%;border:3px solid #edce83;background:linear-gradient(150deg,#144e46,#021d20);border-radius:10%;font:normal clamp(52px,10vh,90px) Georgia;display:grid;place-items:center;color:var(--gold);box-shadow:0 10px 18px #0007,inset 0 0 0 4px #092522,inset 0 0 0 5px #dcbe71}
+.crest i:first-child,.crest i:nth-child(2){background:#fff4d9;color:#ac2337;align-items:start;justify-items:start;font-size:32px;padding:6px 10px}
+.crest i:last-child:after{content:'♛';position:absolute;font-size:26%;top:5%}
+#menu h1{font-size:clamp(42px,7vh,68px);line-height:1.4;text-shadow:0 4px 20px #d6a73440;margin:2px auto 20px}
+.mode,#lobby .go,.go{border:1px solid #ffe3a055;color:white;background:linear-gradient(110deg,#103133,#17453f);box-shadow:0 4px 14px #0002;border-radius:18px}
+.mode.primary,#lobby .go{background:linear-gradient(120deg,#e2aa52,#ffe298 62%,#f3bf64);color:#20241f}
+.mode strong{float:left;font-size:26px;line-height:1.7}
+.mode span{display:block;margin-top:4px}
+#menu .line button{flex:1}
+#lobby .go{width:100%}
+#lobby .mode{text-align:center}
+#lobby input{background:#f4f6ef;color:#102925}
+#game{height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:536px;padding:7px 6px;max-width:650px}
+.bar{font-size:12px;padding:7px 10px;gap:4px;border:1px solid #ffffff18}
+.bar>span:last-child{display:flex;gap:5px}
+.bar button{padding:5px 8px;font-size:12px}
+.status{margin:4px 0;font-size:14px}
+#table{margin:5px 4px 0;display:block;overflow:visible;border-radius:50% / 41%;background:radial-gradient(ellipse,#187e5c,#105341 60%,#062922);border:5px solid #603c25;box-shadow:0 0 0 1px #dca95f,0 8px 24px #0008,inset 0 0 0 2px #bc914d,inset 0 0 35px #001e1d}
+#table:before{content:'';position:absolute;inset:8%;border-radius:50%;border:1px solid #eed78445}
+#center{position:absolute;inset:19% 19% 20%;height:auto;min-height:0;background:none;box-shadow:none;--cw:clamp(34px,min(13vw,6.2dvh),62px)}
+#center:empty:before{content:'♠';color:#092f303d;position:absolute;inset:0;display:grid;place-items:center;font-size:100px}
+.s0{bottom:1%}.s2{top:1%}.s1{right:1%}.s3{left:1%}
+.seat{position:absolute;width:22%;font-size:11px;z-index:1}
+#top,#self{left:39%}#top{top:-5px}#self{bottom:-7px}#right,#left{top:48%;transform:translateY(-50%)}#left{left:-4%}#right{right:-4%}
+.seat .name{display:block;background:#081b1df2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px}
+.seat .n{margin:0;font-size:10px}
+.face{position:relative;margin:auto;width:clamp(34px,6dvh,52px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--tint,#f6cd7c) var(--pct,100%),#152b2c 0);box-shadow:0 2px 8px #0007}
+.face b{display:grid;place-items:center;position:absolute;inset:3px;border-radius:50%;background:linear-gradient(150deg,#26615e,#112232);font-size:17px;color:#fff1c8;overflow:hidden}
+.face img{width:100%;height:100%;object-fit:cover}
+.face em{position:absolute;right:-9px;top:-9px;font:21px serif;color:#ffdb75;transform:rotate(19deg);text-shadow:0 1px 3px black}
+.pile{position:absolute;bottom:0;left:-10px;background:repeating-linear-gradient(45deg,#6b192e 0 3px,#902744 3px 6px);border:1px solid #f8d997;border-radius:4px;padding:3px 5px;box-shadow:-2px 2px #fff0cc,-4px 4px #76273c;font:bold 12px sans-serif}
+#hand{position:relative;flex:none;height:clamp(126px,21dvh,186px);margin:4px auto 0;width:100%;touch-action:none;user-select:none;-webkit-user-select:none;perspective:none}
+#hand .card,#hand .card.gap{position:absolute;margin:0;top:0;left:0;width:var(--w);height:calc(var(--w)*1.4);background:linear-gradient(145deg,#fff,#f5eedb);font:700 var(--rank)/1 Georgia,serif;border:1px solid #b5af9d;justify-content:flex-start;align-items:flex-start;padding:5px 0 0 3px;transform:translate(var(--x),var(--y)) rotate(var(--a));transform-origin:50% 50%;box-shadow:-2px 3px 5px #0005}
+#hand .card:after{content:attr(data-suit);position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--w)*.57);padding-top:16px}
+#hand .card i{font-size:1.07em}
+#hand .card>*{pointer-events:none}
+#hand .card:disabled{filter:brightness(.87)}
+#hand.turn .card:disabled{filter:brightness(.54)}
+#hand .card.picked,#hand .card.hint{transform:translate(var(--x),calc(var(--y) - 29px)) rotate(var(--a));box-shadow:0 0 0 3px var(--gold),0 0 15px #ffc94480;z-index:30}
+#hand .card.moving{transition:none}
+#hand .card.dealt{animation:fan .42s backwards;animation-delay:calc(var(--i)*30ms)}
+@keyframes fan{from{opacity:0;transform:translate(40vw,-30vh) rotate(80deg) scale(.35)}}
+#extras{position:relative;text-align:center;min-height:34px;font-size:11px;color:#d4dacb;display:flex;align-items:center;justify-content:space-around;gap:3px}
+#extras button{padding:6px 9px;font-size:12px}
+dialog{width:min(92vw,420px);color:#fff4d6;background:#0a292a;border:1px solid #c8a55e;border-radius:22px;text-align:center;line-height:1.9}
+dialog::backdrop{background:#000b}
+dialog button{margin:3px}
+dialog h2{color:var(--gold);margin:4px}
+#flash{position:fixed;top:28%;left:50%;transform:translateX(-50%);z-index:8;pointer-events:none;border-radius:16px;background:#041e22e6;padding:10px 16px;color:#ffe2a2}
+#flash:empty{display:none}
+#overlay{z-index:50}.box{max-height:94dvh;overflow:auto}.box .go{margin:6px}
+.back{background:repeating-linear-gradient(45deg,#073938 0 3px,#245953 3px 6px);border-color:#ffdb89}
+@media(max-height:660px){.face{width:31px}.seat .n{display:none}#game{padding:4px}.bar{padding:4px}.status{min-height:18px;margin:1px}#center{inset:22% 21%}#hand{height:118px}}
+
+#hand .card.picked,#hand .card.hint{z-index:30!important}#hand .card{direction:ltr}#hand .card.picked{pointer-events:auto}</style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 
 <!-- صفحه اصلی -->
 <main id="menu">
-  <h1>حکم</h1>
-  <p class="sub">بازی کارت چهار نفره، دو تیم، یک حاکم</p>
-
-  <button class="mode" onclick="startGame()">
-    <b>تمرین با هوش مصنوعی</b>
-    <span>شما و هم‌تیمی‌تان در برابر دو حریف کامپیوتری. با دکمه «پیشنهاد» از بازی کمک بگیرید.</span>
-  </button>
-
-  <button class="mode" disabled>
-    <b>رقابت جهانی</b>
-    <span>مسابقه آنلاین با بازیکنان سراسر دنیا و جدول رتبه‌بندی.</span><br>
-    <span class="tag">به‌زودی، نیازمند سرور</span>
-  </button>
-
-  <button class="mode" onclick="openPrivateRoom()">
-    <b>اتاق خصوصی</b>
-    <span>یک اتاق بسازید و با کد، دوستانتان را به بازی دعوت کنید.</span><br>
-    <span class="tag">۴ بازیکن آنلاین</span>
-  </button>
-
+<div class="tools"><button onclick="profile()">کارنامه من</button><button class="music" onclick="music()">♫ پخش آهنگ</button></div>
+<div class="crest"><i style="--a:-24deg">♥</i><i style="--a:24deg">♦</i><i style="--a:0deg">♠</i></div>
+<h1>رقابت حکم</h1>
+<button class="mode primary" onclick="openPrivateRoom()"><strong>←</strong><b>بازی با دوستان</b><span>ساخت، ورود یا تماشای میز چهار نفره</span></button>
+<button class="mode" onclick="startGame()"><strong>♣</strong><b>تمرین حکم</b><span>با سه ربات بازی کن و پیشنهاد بگیر</span></button>
   <details class="rules">
     <summary>قوانین بازی</summary>
     ۴ بازیکن، ۵۲ کارت. بازیکنان روبه‌رو هم‌تیمی هستند.<br>
@@ -147,13 +193,13 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
     <button class="go" onclick="createPrivateRoom()">ساخت اتاق جدید</button>
     <hr style="border-color:#ffffff30;margin:18px 0">
     <input id="roomCodeInput" maxlength="6" placeholder="کد اتاق" inputmode="numeric" style="width:100%;padding:13px;border-radius:9px;border:0;font:inherit;text-align:center;letter-spacing:4px">
-    <button class="go" onclick="joinPrivateRoom()">ورود به اتاق</button>
+    <button class="go" onclick="joinPrivateRoom()">ورود به اتاق</button><button class="go" onclick="watchRoom()">تماشا با کد اتاق</button>
   </div>
   <div id="roomPanel" class="hide" style="background:#0005;border-radius:14px;padding:16px">
     <div>کد دعوت</div>
     <div id="roomCodeView" style="font-size:32px;color:var(--gold);font-weight:bold;letter-spacing:6px;margin:8px"></div>
     <button class="go" onclick="copyRoomCode()">کپی کد دعوت</button><button class="go" onclick="shareRoomInvite()">دعوت دوستان در تلگرام</button>
-    <h3>بازیکنان اتاق</h3>
+    <label><input type="checkbox" id="watch" onchange="sendRoom({type:'watch',allow:this.checked})"> نمایش نام‌ها و دست‌های تمام‌شده به دارندگان کد با ۱۰ ثانیه تأخیر</label><h3>بازیکنان اتاق</h3>
     <div id="roomPlayers" style="line-height:2"></div>
     <p id="roomStatus">در انتظار بازیکنان...</p>
     <button class="go" id="startRoomBtn" onclick="requestRoomStart()" disabled>شروع بازی (پس از ورود ۴ نفر)</button>
@@ -171,17 +217,17 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
     <span><button id="mute" onclick="toggleMute()" aria-label="صدا">🔊</button> <button id="hintBtn" onclick="showHint()">پیشنهاد</button> <button onclick="toMenu()">منو</button></span>
   </div>
   <div class="status" id="status"></div><div id="networkStatus" class="hide"></div>
-  <div id="table">
+  <div id="table"><div class="seat" id="self"></div>
     <div class="seat" id="top"></div>
     <div class="seat" id="left"></div>
     <div id="center"></div>
     <div class="seat" id="right"></div>
   </div>
-  <div id="hand"></div>
+  <div id="hand"></div><div id="extras"><button class="music" onclick="music()">♫ پخش آهنگ</button><span>دو ضربه یا کشیدن به میز</span><button onclick="reactions()">😀</button><button class="hide" id="resetRoom" onclick="sendRoom({type:'cancel'})">بازگشت به اتاق</button></div>
 </section>
 
 <div id="overlay" class="hide"></div>
-<div id="fx"></div>
+<dialog id="info"></dialog><div id="flash"></div><div id="fx"></div>
 
 <script>
 const SUITS = ['♠','♥','♦','♣'];
@@ -315,7 +361,7 @@ function toMenu(){
 function newRound(){
   const deck = makeDeck();
   G.hands = [0,1,2,3].map(p => deck.slice(p*13, p*13 + 13));
-  G.first5 = G.hands[G.hakem].slice(0,5);
+  G.piles=[0,0,0,0]; G.first5 = G.hands[G.hakem].slice(0,5);
   G.trump = null; G.trick = []; G.tricks = [0,0]; G.stage = 'dealing'; G.turn = -1; G.hint = null; G.msg = null;
   render();
   dealFly(5, () => {
@@ -325,7 +371,7 @@ function newRound(){
 }
 function setTrump(s){
   G.trump = s; G.stage = 'dealing2'; G.turn = -1;
-  SFX.trump();
+  buzz();SFX.trump();
   render();
   dealFly(8, () => {
     G.stage = 'play'; G.turn = G.hakem; G.dealAnim = true;
@@ -382,7 +428,7 @@ function sweep(){
 }
 function resolveTrick(){
   const w = trickWinner(G.trick).p;
-  G.tricks[w % 2]++;
+  G.piles[w]++;G.tricks[w % 2]++;
   G.trick = [];
   $('center').className = '';
   if (G.tricks[w % 2] === 7) return endRound(w % 2);
@@ -391,7 +437,7 @@ function resolveTrick(){
 }
 function endRound(team){
   const kot = G.tricks[1 - team] === 0;
-  const pts = kot ? 2 : 1;
+  result(team===0,kot);const pts = kot ? 2 : 1;
   G.score[team] += pts;
   const hakemLost = G.hakem % 2 !== team;
   if (hakemLost) G.hakem = (G.hakem + 1) % 4;
@@ -402,7 +448,7 @@ function endRound(team){
     G.msg = { title: team === 0 ? 'شما برنده شدید' : 'حریف برنده شد', text: 'نتیجه نهایی: ' + G.score[0] + ' - ' + G.score[1], btn: 'بازی جدید', act: 'startGame()' };
   } else {
     text += ' حاکم بعدی: ' + NAMES[G.hakem] + '.';
-    G.msg = { title: 'پایان دور', text, btn: 'دور بعد', act: 'nextRound()' };
+    G.msg = { title: team===0?'این دور رو بردی!':'این دور رو باختی', text, btn: 'دور بعد', act: 'nextRound()' };
   }
   render();
 }
@@ -416,9 +462,10 @@ function cardHTML(c, attrs = '', cls = ''){
 function seatHTML(p){
   const on = G.turn === p ? ' on' : '';
   const n = G.online ? G.counts[p] : G.stage === 'dealing' ? 0 : (G.stage === 'trump' || G.stage === 'dealing2') ? 5 : G.hands[p].length;
-  return `<span class="name${on}">${escapeRoomText(NAMES[p])}${G.hakem === p ? ' 👑' : ''}</span><div class="n">${n} کارت</div>`;
+  return `<div class="face"><b>${escapeRoomText(Array.from(NAMES[p])[0]||'♠')}</b>${G.hakem===p?'<em>♛</em>':''}${G.piles?.[p]?'<span class="pile">'+G.piles[p]+'</span>':''}</div><span class="name${on}">${escapeRoomText(NAMES[p])}</span><div class="n">${n} کارت</div>`;
 }
 function render(){
+ clearPick();clock();$('center').className='';$('self').innerHTML=seatHTML(0);$('resetRoom').classList.toggle('hide',!(G.online&&state?.abandoned));
   $('sc0').textContent = G.score[0]; $('sc1').textContent = G.score[1];
   $('tr0').textContent = G.tricks[0]; $('tr1').textContent = G.tricks[1];
   const tv = $('trumpv');
@@ -445,20 +492,20 @@ function render(){
     const legal = new Set(legalCards(0).map(c => c.id));
     const myTurn = G.stage === 'play' && G.turn === 0 && (!G.online || G.connected);
     const sorted = sortHand(G.hands[0]);
-    hand.innerHTML = sorted.map((c, i) => {
+    hand.classList.toggle("turn",myTurn);hand.innerHTML = sorted.map((c, i) => {
       const ok = myTurn && legal.has(c.id);
       const t = (c.s === G.trump) ? ' trump' : '';
       const h = G.hint === c.id ? ' hint' : '';
       const gap = i > 0 && sorted[i - 1].s !== c.s ? ' gap' : '';
-      return `<button class="card${isRed(c.s) ? ' red' : ''}${t}${h}${gap}${ok ? '' : ' dis'}${G.dealAnim ? ' dealt' : ''}" style="--i:${i};--n:${sorted.length}" ${ok ? '' : 'disabled'} onclick="humanPlay(${c.id})" aria-label="${rk(c.r)} ${SUIT_NAMES[c.s]}"><span>${rk(c.r)}</span><i>${SUITS[c.s]}</i></button>`;
+      return `<button class="card${isRed(c.s) ? ' red' : ''}${t}${h}${gap}${ok ? '' : ' dis'}${G.dealAnim ? ' dealt' : ''}" style="--i:${i};--n:${sorted.length}" ${ok ? '' : 'disabled'} data-suit="${SUITS[c.s]}" data-id="${c.id}" onclick="if(event.detail===0)humanPlay(${c.id})" aria-label="${rk(c.r)} ${SUIT_NAMES[c.s]}"><span>${rk(c.r)}</span><i>${SUITS[c.s]}</i></button>`;
     }).join('');
-    G.dealAnim = false;
+    fan();G.dealAnim = false;
   }
 
   // پنجره‌ها
   const ov = $('overlay');
   if (G.stage === 'trump' && G.hakem === 0){
-    ov.innerHTML = `<div class="box"><h2>حکم را انتخاب کنید</h2><div>۵ کارت اول شما:</div>
+    ov.innerHTML = `<div class="box"><h2>حکم را انتخاب کنید · <small id="seconds"></small></h2><div>۵ کارت اول شما:</div>
       <div class="row">${sortHand(G.first5).map((c, i) => cardHTML(c, `style="--i:${i};--n:5"`, G.chooserAnim ? ' dealt' : '')).join('')}</div>
       <div class="suits">${SUITS.map((s,i) => `<button class="${isRed(i) ? 'red' : ''}" onclick="pickTrump(${i})">${s} ${SUIT_NAMES[i]}</button>`).join('')}</div></div>`;
     ov.classList.remove('hide');
@@ -503,7 +550,7 @@ function connectRoom(){
  const ws=new WebSocket(protocol+'//'+location.host+'/api/rooms/'+session.code+'/connect?token='+encodeURIComponent(session.token));roomSocket=ws;
  $('roomForm').classList.add('hide');$('roomPanel').classList.remove('hide');$('roomCodeView').textContent=session.code;$('roomStatus').textContent='در حال اتصال...';
  ws.onopen=()=>{if(ws!==roomSocket)return;$('roomError').textContent='';};
- ws.onmessage=e=>{if(ws!==roomSocket)return;let m;try{m=JSON.parse(e.data)}catch{return;}if(m.type==='error'){$('roomError').textContent=m.message;$('networkStatus').textContent=m.message;return;}if(m.type==='state'){state=m;applyRoomState(m);}};
+ ws.onmessage=e=>{if(ws!==roomSocket)return;let m;try{m=JSON.parse(e.data)}catch{return;}if(m.type==='error'){$('roomError').textContent=m.message;$('networkStatus').textContent=m.message;return;}if(m.type==='emoji'){toast((state?.players[m.seat]?.name||'')+' '+icons[m.index]);return}if(m.type==='state'){state=m;applyRoomState(m);}};
  ws.onclose=e=>{if(ws!==roomSocket||!session)return;if(e.code===4001){saveSession(null);$('roomError').textContent='این اتاق در صفحه دیگری باز است.';return;}
  $('roomStatus').textContent='اتصال قطع شد؛ تلاش مجدد...';$('startRoomBtn').disabled=true;$('networkStatus').textContent='ارتباط قطع شد؛ تلاش برای اتصال مجدد...';if(G?.online){G.connected=false;render();}retry=setTimeout(connectRoom,2500);};
 }
@@ -529,16 +576,97 @@ function applyRoomState(m){
  $('roomPlayers').innerHTML=Array.from({length:4},(_,i)=>{const p=m.players[i];return '<div>'+ (p?escapeRoomText(p.name)+(p.online?' 🟢':' ⚪'):'جای خالی')+'</div>';}).join('');
  $('roomStatus').textContent=n+' از ۴ بازیکن متصل';$('startRoomBtn').disabled=!(m.host&&n===4&&!m.game);
  $('startRoomBtn').textContent=m.host?'شروع بازی':'منتظر میزبان';
- if(!m.game)return;
+ $('watch').disabled=!m.host;$('watch').checked=m.watch;
+ if(!m.game){G=null;$('overlay').classList.add('hide');$('game').classList.add('hide');$('lobby').classList.remove('hide');return;}
  $('hintBtn').classList.add('hide');
  const g=m.game, me=m.seat, rel=p=>p<0?-1:(p-me+4)%4, abs=p=>(p+me)%4, team=me%2;
  const old=G;const connected=n===4;
  NAMES.splice(0,4,'شما',m.players[abs(1)].name,m.players[abs(2)].name,m.players[abs(3)].name);
- G={online:true,connected,id:++uid,score:[g.score[team],g.score[1-team]],tricks:[g.tricks[team],g.tricks[1-team]],hakem:rel(g.hakem),turn:rel(g.turn),trump:g.trump,stage:g.stage,first5:g.hand,hands:[g.hand,[],[],[]],counts:[0,1,2,3].map(p=>g.counts[abs(p)]),trick:g.trick.map(t=>({p:rel(t.p),card:t.card,fresh:!old?.trick?.some(x=>x.card.id===t.card.id)})),hint:null,msg:null};
- if(g.stage==='end'||g.stage==='finished'){const won=g.winner===team;G.msg={title:g.stage==='finished'?(won?'تیم شما برنده شد':'تیم حریف برنده شد'):'پایان دور',text:'تیم '+(won?'شما':'حریف')+' '+g.points+' امتیاز گرفت. نتیجه: '+G.score.join(' - ')+(m.host?'':'؛ منتظر میزبان بمانید.'),btn:g.stage==='finished'?'بازی جدید':'دور بعد',act:m.host?'roomNext()':null};}
+ G={online:true,piles:[0,1,2,3].map(p=>g.piles?.[abs(p)]||0),deadline:g.deadline,dealAnim:old?.stage==="trump"&&g.stage==="play",connected,id:++uid,score:[g.score[team],g.score[1-team]],tricks:[g.tricks[team],g.tricks[1-team]],hakem:rel(g.hakem),turn:rel(g.turn),trump:g.trump,stage:g.stage,first5:g.hand,hands:[g.hand,[],[],[]],counts:[0,1,2,3].map(p=>g.counts[abs(p)]),trick:g.trick.map(t=>({p:rel(t.p),card:t.card,fresh:!old?.trick?.some(x=>x.card.id===t.card.id)})),hint:null,msg:null};
+ if(g.stage==='end'||g.stage==='finished'){const won=g.winner===team;if(old?.stage==='collect')result(won,g.points===2);G.msg={title:g.stage==='finished'?(won?'تیم شما برنده شد':'تیم حریف برنده شد'):(won?'این دور رو بردی!':'این دور رو باختی'),text:'تیم '+(won?'شما':'حریف')+' '+g.points+' امتیاز گرفت. نتیجه: '+G.score.join(' - ')+(m.host?'':'؛ منتظر میزبان بمانید.'),btn:g.stage==='finished'?'بازی جدید':'دور بعد',act:m.host?'roomNext()':null};}
  $('menu').classList.add('hide');$('lobby').classList.add('hide');$('game').classList.remove('hide');$('networkStatus').classList.remove('hide');$('networkStatus').textContent=connected?'اتاق '+session.code+' · ۴ بازیکن متصل':'منتظر اتصال مجدد بازیکنان...';
  $('mute').textContent=muted?'🔇':'🔊';render();
+ if(old?.stage==='trump'&&g.stage==='play'){buzz();SFX.trump()}
+ if(G.stage==='collect')later(()=>{const w=trickWinner(G.trick).p;$('center').className='sweep-'+w;$('status').textContent='برنده دست · '+NAMES[w]},800);
+ if(!connected&&m.abandoned)$('networkStatus').textContent='بازیکن برنگشت. می‌توانید به اتاق برگردید.';
 }
+const handEl=$('hand'),faces=['self','right','top','left'],icons=['👏','😂','🤝','😎','🔥','🙌','😅','👑','😍','😮'];
+let drag,flashTimer,musicTimer,beat=0;
+function music(){
+ clearInterval(musicTimer);
+ if(musicTimer)musicTimer=null;
+ else{ac();const tick=()=>{if(document.hidden)return;const i=beat++%32;
+ if(i%8===0)tone([110,87.31,130.81,98][i/8],3,'sine',.047);
+ const note=[330,440,494,523,0,494,440,330,349,440,523,659,0,523,440,0,392,494,523,587,659,0,523,392,294,392,440,494,0,440,392,0][i];
+ if(note)tone(note,1.35,'sine',.032)};
+ tick();musicTimer=setInterval(tick,460)}
+ document.querySelectorAll('.music').forEach(b=>b.textContent=musicTimer?'♫ قطع آهنگ':'♫ پخش آهنگ')
+}
+function toast(t){$('flash').textContent=t;clearTimeout(flashTimer);flashTimer=setTimeout(()=>$('flash').textContent='',1800)}
+function popup(title,html){$('info').innerHTML='<h2>'+title+'</h2>'+html+'<p><button onclick="$(\'info\').close()">بستن</button></p>';$('info').showModal()}
+function react(i){$('info').close();if(G?.online)sendRoom({type:'emoji',index:i});else toast(icons[i])}
+function reactions(){popup('واکنش‌ها',icons.map((s,i)=>'<button style="font-size:24px" onclick="react('+i+')">'+s+'</button>').join(''))}
+function buzz(){try{if(tg?.isVersionAtLeast?.('6.1'))tg.HapticFeedback.impactOccurred('medium');else navigator.vibrate?.(45)}catch{}}
+function fan(){
+ const W=handEl.clientWidth,H=handEl.clientHeight,n=handEl.children.length,w=Math.min(90,W*.2,H*.54),step=Math.min((W-w-18)/Math.max(n-1,1),w*.84);
+ Array.from(handEl.children).forEach((b,i)=>{const d=i-(n-1)/2,t=d/6;
+ b.style.cssText+=';--w:'+w+'px;--rank:'+Math.min(19,step*.77)+'px;--x:'+((W-w)/2+d*step)+'px;--y:'+(7+t*t*H*.17)+'px;--a:'+t*14+'deg;z-index:'+(i+1)})
+}
+new ResizeObserver(fan).observe(handEl);
+function clearPick(){drag=null;for(const b of handEl.children){b.classList.remove('picked','moving');b.style.removeProperty('transform')}}
+handEl.onpointerdown=e=>{
+ const b=e.target.closest('button');if(!e.isPrimary||!b||b.disabled)return;
+ const again=b.classList.contains('picked');clearPick();handEl.setPointerCapture(e.pointerId);
+ drag={b,again,x:e.clientX,y:e.clientY,id:e.pointerId};b.classList.add('picked')
+};
+handEl.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const dy=e.clientY-drag.y,dx=e.clientX-drag.x;
+ if(Math.abs(dx)+Math.abs(dy)>9)drag.again=false;
+ if(dy>-24&&Math.abs(dx)>7){
+ const x=e.clientX-handEl.getBoundingClientRect().left;
+ const b=Array.from(handEl.children).reverse().find(c=>parseFloat(c.style.getPropertyValue('--x'))<=x);
+ if(b&&!b.disabled&&b!==drag.b){drag.b.classList.remove('picked','moving');drag.b.style.removeProperty('transform');drag.b=b;b.classList.add('picked');drag.x=e.clientX}
+ }
+ const b=drag.b;b.classList.toggle('moving',dy<-24);
+ b.style.transform=dy<-24?'translate(calc(var(--x) + '+dx+'px),calc(var(--y) + '+dy+'px))':''
+};
+handEl.onpointercancel=clearPick;
+handEl.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const {b,again,y}=drag;drag=null;b.style.removeProperty('transform');b.classList.remove('moving');
+ if(again||(e.clientY<handEl.getBoundingClientRect().top&&y-e.clientY>45)){clearPick();humanPlay(Number(b.dataset.id))}
+};
+const statsKey='hokm4-'+(tg?.initDataUnsafe?.user?.id||'guest');
+let stats={rounds:0,wins:0,kot:0};try{Object.assign(stats,JSON.parse(localStorage.getItem(statsKey)))}catch{}
+function result(win,kot){stats.rounds++;if(win){stats.wins++;if(kot)stats.kot++}try{localStorage.setItem(statsKey,JSON.stringify(stats))}catch{}}
+function profile(){popup('کارنامه من','<p>دورهای کامل روی این دستگاه، شامل تمرین</p><p>برد '+stats.wins+' • باخت '+(stats.rounds-stats.wins)+' • '+Math.round(100*stats.wins/(stats.rounds||1))+'٪ برد</p><p>'+[[stats.wins,'اولین برد'],[stats.kot,'کوت'],[stats.wins>=10,'ده برد']].map(([v,n])=>(v?'🏅':'🔒')+n).join('　')+'</p>')}
+function clock(){
+ const p=G.stage==='trump'?G.hakem:G.stage==='play'?G.turn:-1;
+ if(!G.online&&G.clockKey!==G.stage+p){G.clockKey=G.stage+p;G.deadline=Date.now()+(G.stage==='trump'?15000:10000)}
+ G.active=p;
+}
+setInterval(()=>{
+ if(!G||!(G.active>=0)||!G.deadline)return;
+ const ms=Math.max(0,G.deadline-Date.now()),f=$(faces[G.active]).querySelector('.face');
+ f?.style.setProperty('--pct',Math.min(100,ms/(G.stage==='trump'?150:100))+'%');if(ms<3000)f?.style.setProperty('--tint','#ff6355');
+ if($('seconds'))$('seconds').textContent=Math.ceil(ms/1000);
+ if(!ms&&!G.online&&G.active===0){if(G.stage==='trump')setTrump(aiTrump(G.first5));else humanPlay(lowest(legalCards(0)).id)}
+},100);
+async function watchRoom(){
+ const code=$('roomCodeInput').value.trim().replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+ if(!/^\d{6}$/.test(code))return $('roomError').textContent='کد شش رقمی وارد کنید';
+ popup('تماشای میز','<div id="feed">با تأخیر حداقل ۱۰ ثانیه</div>');
+ const feed=$('feed');
+ async function update(){
+ if(!$('info').open||!feed.isConnected)return;
+ try{const r=await fetch('/api/rooms/'+code+'/watch',{cache:'no-store'});if(!r.ok){feed.textContent='اتاق پیدا نشد یا تماشا غیرفعال است';return}
+ const {names,round:g}=await r.json();
+ feed.innerHTML=g?'<p>حکم '+SUITS[g.trump]+' • دست‌ها '+g.tricks.join(' – ')+'</p>'+g.cards.map(c=>'<p>'+escapeRoomText(names[c.p])+'　'+rk(c.r)+SUITS[c.s]+(c.p===g.last?' 👑':'')+'</p>').join('')+'<small>بازپخش با تأخیر حداقل ۱۰ ثانیه</small>':'در انتظار اولین دست کامل…'}
+ catch{feed.textContent='در تلاش برای اتصال مجدد'}setTimeout(update,4500)}
+ update()
+}
+
 initTelegram();
 </script>
 </body>
