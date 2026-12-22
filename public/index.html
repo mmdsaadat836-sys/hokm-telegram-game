@@ -173,6 +173,17 @@ dialog h2{color:var(--gold);margin:4px}
 #flash{z-index:100;max-width:92vw;width:max-content;text-align:center;white-space:normal;overflow-wrap:anywhere}
 #networkStatus{text-align:center;font-size:11px}#hand .card[data-suit="○"]{background:#153c56;color:white;border:1px solid white}
 #extras button{font-size:11px;padding:6px}#extras span{font-size:10px}#roomPlayers>div{display:flex;justify-content:space-between;gap:8px}
+#info input{padding:10px;font:inherit;border:1px solid #fff4;border-radius:9px;margin:4px;width:90%}
+.portrait,.portrait img{width:64px;height:64px;border-radius:50%;object-fit:cover}.portrait{margin:2px auto 7px;background:#173e43;display:grid;place-items:center;color:#ffd677;font-size:36px;box-shadow:0 0 0 2px #ffd677}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;gap:4px;margin:14px 0}.metrics span{padding:9px 1px;border-radius:12px;background:#ffffff0c}.metrics b{display:block;color:#ffdf94;font-size:17px}
+#info details{margin:13px 0}#info summary{cursor:pointer;color:#ffe4a0}
+.pc.fly{animation:toss .44s cubic-bezier(.22,.67,.22,1) backwards;will-change:transform}
+@keyframes toss{0%{opacity:.2;transform:translate3d(var(--fx),var(--fy),0) rotate(-10deg) scale(.78)}65%{opacity:1;transform:translate3d(0,-5px,0) rotate(2deg) scale(1.04)}100%{transform:none}}
+.pc.ace{--halo:#ffc442}.pc.smoke{--halo:#010116}.pc.shine{--halo:#efffff}
+.pc.smoke .card{color:#fff;background:#151f30}
+.pc.shine .card,.pc.ace .card,.pc.smoke .card{box-shadow:0 0 15px var(--halo);border:2px solid var(--halo)}
+.pc.fly:is(.ace,.smoke,.shine):after{content:'';position:absolute;inset:-6px;border-radius:15px;pointer-events:none;box-shadow:0 0 20px 8px var(--halo);animation:burst6 .7s ease-out both}
+@keyframes burst6{0%{opacity:0;transform:scale(.75)}45%{opacity:.86}100%{opacity:0;transform:scale(1.32)}}
 </style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
@@ -180,7 +191,7 @@ dialog h2{color:var(--gold);margin:4px}
 
 <!-- صفحه اصلی -->
 <main id="menu">
-<div class="tools"><button onclick="account5()">🪙 <b id="balance">…</b> ＋</button><button onclick="profile()">کارنامه من</button><button class="music" onclick="music()">♫ پخش آهنگ</button></div>
+<div class="tools"><button onclick="account5()">🪙 <b id="balance">…</b> ＋</button><button onclick="profile()">پروفایل من</button><button class="music" onclick="music()">♫ پخش آهنگ</button></div>
 <div class="crest"><i style="--a:-24deg">♥</i><i style="--a:24deg">♦</i><i style="--a:0deg">♠</i></div>
 <h1>رقابت حکم</h1>
 <button class="mode primary" onclick="choose5('world')"><strong>◎</strong><b>رقابت جهانی</b><span>پیدا کردن هم‌بازی · حداکثر یک دقیقه</span></button>
@@ -261,13 +272,13 @@ function ac(){
   if (AC && AC.state === 'suspended') AC.resume();
   return AC;
 }
-function tone(freq, dur, type = 'sine', vol = .15, delay = 0, slide = 0){
-  if (muted) return; const a = ac(); if (!a) return;
+function tone(freq, dur, type = 'sine', vol = .15, delay = 0, slide = 0, bus = null){
+  if (muted&&!bus) return; const a = ac(); if (!a) return;
   const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .02);
+  o.connect(g); g.connect(bus||a.destination); o.start(t); o.stop(t + dur + .02);
 }
 function noise(dur, vol = .2, delay = 0, hp = 1500){
   if (muted) return; const a = ac(); if (!a) return;
@@ -341,19 +352,10 @@ function aiTrump(hand5){
   return best;
 }
 function choose(p){
-  const legal = legalCards(p);
-  if (!G.trick.length){
-    const nonTrump = legal.filter(c => c.s !== G.trump).sort((a,b) => b.r - a.r);
-    if (nonTrump.length && nonTrump[0].r >= 12) return nonTrump[0];
-    return lowest(legal);
-  }
-  const cur = trickWinner(G.trick);
-  if (cur.p % 2 === p % 2) return lowest(legal);
-  const winners = legal.filter(c => trickWinner(G.trick.concat({p, card: c})).card === c);
-  if (winners.length) return winners.slice().sort((a,b) => ((a.s===G.trump)-(b.s===G.trump)) || a.r - b.r)[0];
-  return lowest(legal);
+ const {id}=engine5.botAction({...G,turn:p});
+ return G.hands[p].find(c=>c.id===id)
 }
-
+function waitBot6(){later(aiMove,engine5.think(G,G.turn))}
 /* ---------- جریان بازی ---------- */
 function startGame(){
  $('book5').classList.add('hide');$('bid5').innerHTML='';
@@ -376,12 +378,12 @@ function toMenu(){
 function newRound(){
   const deck = makeDeck();
   G.hands = [0,1,2,3].map(p => deck.slice(p*13, p*13 + 13));
-  G.piles=[0,0,0,0]; G.first5 = G.hands[G.hakem].slice(0,5);
+  G.memory=null;G.banter??={};G.piles=[0,0,0,0]; G.first5 = G.hands[G.hakem].slice(0,5);
   G.trump = null; G.trick = []; G.tricks = [0,0]; G.stage = 'dealing'; G.turn = -1; G.hint = null; G.msg = null;
   render();
   dealFly(5, () => {
     G.stage = 'trump'; G.chooserAnim = true; render();
-    if (G.hakem !== 0) later(() => setTrump(aiTrump(G.first5)), 1000);
+    if (G.hakem !== 0) later(() => setTrump(aiTrump(G.first5)), 1700+Math.random()*1800);
   });
 }
 function setTrump(s){
@@ -391,7 +393,7 @@ function setTrump(s){
   dealFly(8, () => {
     G.stage = 'play'; G.turn = G.hakem; G.dealAnim = true;
     render();
-    if (G.turn !== 0) later(aiMove, 1100); else later(SFX.tick, 700);
+    if (G.turn !== 0) waitBot6(); else later(SFX.tick, 700);
   });
 }
 // انیمیشن پخش: ورق‌ها از وسط میز به سمت هر بازیکن می‌روند
@@ -427,13 +429,13 @@ function play(p, card){
   G.trick.push({p, card, fresh: true});
   G.hint = null;
   if(card.s===G.trump)buzz();
-  SFX.card();
+  sound6(card);
   if (G.trick.length === 4){
     G.turn = -1; render();
     later(sweep, 900);
   } else {
     G.turn = (p + 1) % 4; render();
-    if (G.turn !== 0) later(aiMove, 650); else later(SFX.tick, 250);
+    if (G.turn !== 0) waitBot6(); else later(SFX.tick, 250);
   }
 }
 function sweep(){
@@ -445,12 +447,12 @@ function sweep(){
 }
 function resolveTrick(){
   const w = trickWinner(G.trick).p;
-  G.piles[w]++;G.tricks[w % 2]++;
+  engine5.remember(G);localBanter(G,[{},{bot:true},{bot:true},{bot:true}],G.banter);G.piles[w]++;G.tricks[w % 2]++;
   G.trick = [];
   $('center').className = '';
   if (G.tricks[w % 2] === 7) return endRound(w % 2);
   G.turn = w; render();
-  if (w !== 0) later(aiMove, 650); else later(SFX.tick, 250);
+  if (w !== 0) waitBot6(); else later(SFX.tick, 250);
 }
 function endRound(team){
   const kot = G.tricks[1 - team] === 0;
@@ -493,7 +495,7 @@ function render(){
   $('right').innerHTML = seatHTML(1);
   $('left').innerHTML = seatHTML(3);
 
-  $('center').innerHTML = G.trick.map(t => { const f = t.fresh ? ' fly' : ''; t.fresh = false; return `<div class="slot s${t.p}"><div class="pc${f}">${cardHTML(t.card)}</div></div>`; }).join('');
+  $('center').innerHTML = G.trick.map(t => { const f = t.fresh ? ' fly' : ''; t.fresh = false; return `<div class="slot s${t.p}"><div class="pc${f} ${t.card.burn?'':t.card.s===4?'smoke':t.card.s===5?'shine':t.card.s===0&&t.card.r===14?'ace':''}">${cardHTML(t.card)}</div></div>`; }).join('');
 
   // دست خودتان
   let st = '';
@@ -613,7 +615,14 @@ function applyRoomState(m){
   G.msg.text=(g.failedEight?'رسیدن به ۵۲۰ بدون هشت اجبار، باخت است. ':'')+'امتیاز این دور شما '+(v>0?'+':'')+v+' · حریف '+row.delta[1-team]+(!m.host?' · منتظر میزبان':'');
  }
  $('menu').classList.add('hide');$('lobby').classList.add('hide');$('game').classList.remove('hide');$('networkStatus').classList.remove('hide');$('networkStatus').textContent=connected?(practice5?'تمرین ۵۲۰':(world5?'جهانی':'اتاق '+session.code)+' · '+modeName()+' · '+m.players.filter(p=>!p.bot).length+' بازیکن واقعی'):'منتظر اتصال مجدد بازیکنان...';
- $('mute').textContent=muted?'🔇':'🔊';render();display5(m,old);
+ $('mute').textContent=muted?'🔇':'🔊';
+ if(g.stage==='finished'&&!practice5){
+  const votes=m.votes||[],n=m.players.filter(x=>!x.bot).length;
+  G.msg.text=G.msg.text.replace('؛ منتظر میزبان بمانید.','').replace(' · منتظر میزبان','')+' · بازی مجدد '+votes.length+' از '+n;
+  G.msg.act=votes.includes(me)?null:"sendRoom({type:'again'})";G.msg.btn='درخواست بازی مجدد';
+  if(old?.stage!=='finished')sync5().catch(()=>{});
+ }
+ event6(old,g);render();display5(m,old);
  if(G.trick.some(t=>t.fresh&&t.card.s===G.trump))buzz();
  if(old?.stage==='trump'&&g.stage==='play'){buzz();SFX.trump()}
  if(G.stage==='collect')later(()=>{const w=g.taking!=null?rel(g.taking):trickWinner(G.trick).p;$('center').className='sweep-'+w;$('status').textContent='برنده دست · '+NAMES[w]},800);
@@ -621,16 +630,6 @@ function applyRoomState(m){
 }
 const handEl=$('hand'),faces=['self','right','top','left'],icons=['👏','😂','🤝','😎','🔥','🙌','😅','👑','😍','😮'];
 let drag,flashTimer,musicTimer,beat=0;
-function music(){
- clearInterval(musicTimer);
- if(musicTimer)musicTimer=null;
- else{ac();const tick=()=>{if(document.hidden)return;const i=beat++%32;
- if(i%8===0)tone([110,87.31,130.81,98][i/8],3,'sine',.047);
- const note=[330,440,494,523,0,494,440,330,349,440,523,659,0,523,440,0,392,494,523,587,659,0,523,392,294,392,440,494,0,440,392,0][i];
- if(note)tone(note,1.35,'sine',.032)};
- tick();musicTimer=setInterval(tick,460)}
- document.querySelectorAll('.music').forEach(b=>b.textContent=musicTimer?'♫ قطع آهنگ':'♫ پخش آهنگ')
-}
 function toast(t){$('flash').textContent=t;clearTimeout(flashTimer);flashTimer=setTimeout(()=>$('flash').textContent='',1800)}
 function popup(title,html){$('info').innerHTML='<button style="float:left" aria-label="بستن پنجره" onclick="close5()">×</button><h2>'+title+'</h2>'+html+'<p><button onclick="$(\'info\').close()">بستن</button></p>';$('info').showModal()}
 function react(i){$('info').close();if(G?.online&&!practice5)sendRoom({type:'emoji',index:i});else toast(icons[i])}
@@ -669,7 +668,7 @@ handEl.onpointerup=e=>{
 const statsKey='hokm4-'+(tg?.initDataUnsafe?.user?.id||'guest');
 let stats={rounds:0,wins:0,kot:0};try{Object.assign(stats,JSON.parse(localStorage.getItem(statsKey)))}catch{}
 function result(win,kot){stats.rounds++;if(win){stats.wins++;if(kot)stats.kot++}try{localStorage.setItem(statsKey,JSON.stringify(stats))}catch{}}
-function profile(){popup('کارنامه من','<p>دورهای کامل روی این دستگاه، شامل تمرین</p><p>برد '+stats.wins+' • باخت '+(stats.rounds-stats.wins)+' • '+Math.round(100*stats.wins/(stats.rounds||1))+'٪ برد</p><p>'+[[stats.wins,'اولین برد'],[stats.kot,'کوت'],[stats.wins>=10,'ده برد']].map(([v,n])=>(v?'🏅':'🔒')+n).join('　')+'</p>')}
+function localStats(){popup('کارنامه من','<p>دورهای کامل روی این دستگاه، شامل تمرین</p><p>برد '+stats.wins+' • باخت '+(stats.rounds-stats.wins)+' • '+Math.round(100*stats.wins/(stats.rounds||1))+'٪ برد</p><p>'+[[stats.wins,'اولین برد'],[stats.kot,'کوت'],[stats.wins>=10,'ده برد']].map(([v,n])=>(v?'🏅':'🔒')+n).join('　')+'</p>')}
 function clock(){
  const p=G.stage==='trump'?G.hakem:['play','bid'].includes(G.stage)?G.turn:-1;
  if(!G.online&&G.clockKey!==G.stage+p){G.clockKey=G.stage+p;G.deadline=Date.now()+(G.stage==='trump'?15000:10000)}
@@ -678,7 +677,7 @@ function clock(){
 setInterval(()=>{
  if(!G||!(G.active>=0)||!G.deadline)return;
  const ms=Math.max(0,G.deadline-Date.now()),f=$(faces[G.active]).querySelector('.face');
- f?.style.setProperty('--pct',Math.min(100,ms/(['trump','bid'].includes(G.stage)?150:100))+'%');if(ms<3000)f?.style.setProperty('--tint','#ff6355');
+ f?.style.setProperty('--pct',Math.min(100,ms/(G.stage==='bid'?300:G.stage==='trump'?150:100))+'%');if(ms<3000)f?.style.setProperty('--tint','#ff6355');
  if($('seconds'))$('seconds').textContent=Math.ceil(ms/1000);
  if(!ms&&!G.online&&G.active===0){if(G.stage==='trump')setTrump(aiTrump(G.first5));else humanPlay(lowest(legalCards(0)).id)}
 },100);
@@ -705,7 +704,7 @@ function round520(prev,repeat=false){
  for(let i=51;i>0;i--){let j=rand(i+1);[deck[i],deck[j]]=[deck[j],deck[i]]}
  const first=prev?(prev.hakem+(repeat?0:1))%4:rand(4), hands=[[],[],[],[]];
  for(const size of [5,4,4])for(let i=0;i<4;i++)hands[(first+i)%4].push(...deck.splice(0,size));
- return {mode:'520',hands,hakem:first,trump:0,stage:'bid',turn:first,deadline:Date.now()+15000,
+ return {mode:'520',hands,hakem:first,trump:0,stage:'bid',turn:first,deadline:Date.now()+30000,
  score:prev?.score||[0,0],eight:prev?.eight||[false,false],log:prev?.log||[],bids:[],target:[0,0],
  piles:[0,0,0,0],tricks:[0,0],trick:[],met:[],black:false,last:null,winner:null};
 }
@@ -726,7 +725,7 @@ function best(trick,trump){
 }
 function bid(g,p,n){
  if(g.stage!=='bid'||g.turn!==p||!Number.isInteger(n)||n<2||n>11)throw Error('اعلام نامعتبر');
- g.bids.push({p,n});g.target[p%2]+=n;g.turn=(p+1)%4;g.deadline=Date.now()+15000;
+ g.bids.push({p,n});g.target[p%2]+=n;g.turn=(p+1)%4;g.deadline=Date.now()+30000;
  if(g.bids.length===4){
   if(g.target[0]+g.target[1]<11){g.stage='redeal';g.turn=-1;g.deadline=Date.now()+3200}
   else{g.stage='play';g.deadline=Date.now()+10000}
@@ -743,27 +742,96 @@ function score520(g,w){
  const first=g.met.find(i=>g.score[i]>=520);
  if(first!==undefined){g.stage='finished';g.failedEight=!g.eight[first];g.winner=g.failedEight?1-first:first}
 }
+// Remember completed tricks only. No inference from a joker discard.
+function remember(g){
+ const lead=g.trick.find(t=>!t.card.burn)?.card.s;
+ const mem=g.memory??={seen:[],void:[0,0,0,0]};
+ for(const {p,card:c} of g.trick){
+  mem.seen.push(c.id);
+  if(lead<4&&c.s<4&&c.s!==lead)mem.void[p]|=1<<lead;
+ }
+}
+function evaluateBid(g,h,p){
+ const t=p%2,partner=g.target[t],trumps=h.filter(c=>!c.s).length;
+ let power=h.reduce((v,c)=>v+(c.s===5?1:c.s===4?.86:!c.s?(c.r>=12?.84:trumps>=5?.45:.29):c.r===14?.72:c.r===13?.19:0),0);
+ const need=!g.eight[t]&&g.score[t]>=380;
+ let n=Math.max(2,Math.round(power));
+ if(partner&&need&&partner+n<8&&partner+power>=6.5)n=8-partner;
+ else if(need&&!partner&&power>=3.45)n=Math.max(n,4);
+ if(partner>=5&&partner+n>8&&power<n+.1)n=Math.max(2,n-1);
+ if(g.bids.length===3&&g.target[0]+g.target[1]===8&&power>2.1)n=Math.max(n,3);
+ return Math.min(11,n);
+}
 function botAction(g){
  const p=g.turn,h=g.hands[p];
- if(g.stage==='bid'){
-  let n=Math.round(h.reduce((v,c)=>v+(c.s>=4?1:c.s===0?(c.r>=11?.78:.32):c.r===14?.69:c.r===13?.20:0),0));
-  if(g.bids.length===3&&g.target[0]+g.target[1]===8)n=Math.max(n,3);
-  if(!g.eight[p%2]&&g.target[p%2]&&g.target[p%2]+n===7)n++;
-  return {type:'bid',n:Math.min(11,Math.max(2,n))};
- }
+ if(g.stage==='bid')return {type:'bid',n:evaluateBid(g,h,p)};
  if(g.stage==='trump'){
   const weights=[0,0,0,0];for(const c of h.slice(0,5))weights[c.s]+=1+c.r/12;
   return {type:'trump',s:weights.indexOf(Math.max(...weights))};
  }
- const lead=g.trick[0]?.card.s,same=h.filter(c=>c.s===lead);
- const cards=g.mode==='520'?valid520(g,p):same.length?same:h;
- const cost=c=>c.r+(c.s===g.trump?20:c.s>=4?40:0);
- cards.sort((a,b)=>cost(a)-cost(b));
- const current=best(g.trick,g.trump);
- let c=cards[0];
- if(!current)c=cards.find(x=>x.s!==g.trump&&x.r===14)||c;
- else if(current.p%2!==p%2)c=cards.find(card=>best([...g.trick,{card,p}],g.trump)?.p===p)||c;
- return {type:'play',id:c.id};
+ const trick=g.trick,tr=g.trump,lead=trick.find(t=>!t.card.burn)?.card.s;
+ const same=h.filter(c=>c.s===lead),cards=g.mode==='520'?valid520(g,p):same.length?same:h;
+ if(cards.length===1)return {type:'play',id:cards[0].id};
+ const seen=new Set([...(g.memory?.seen||[]),...trick.map(t=>t.card.id)]);
+ const known=new Set([...seen,...h.map(c=>c.id)]);
+ const lacks=(i,s)=>!!(g.memory?.void[i]&(1<<s))||trick.some(t=>t.p===i&&t.card.s<4&&t.card.s!==lead);
+ const mate=(p+2)%4,enemies=[(p+1)%4,(p+3)%4],team=p%2;
+ const count=s=>h.filter(c=>c.s===s).length;
+ const outside=s=>Array.from({length:13},(_,j)=>s*20+j+2).filter(id=>!known.has(id)&&!(g.mode==='520'&&[22,42].includes(id)));
+ const master=c=>c.s<4&&!outside(c.s).some(id=>id%20>c.r);
+ const cost=c=>c.s===4&&h.length<=5?1:c.r+(c.s>=4?45:c.s===tr?20:0)+(master(c)?6:0)-(count(c.s)===1&&c.s!==tr&&c.r<11?2:0);
+ const current=best(trick,tr);
+ const crucial=g.mode==='520'?g.target[team]-g.tricks[team]>=h.length-1||g.tricks[1-team]+1===g.target[1-team]:g.tricks.includes(6);
+ function value(c){
+  if(!current){
+   const cut=c.s!==tr&&outside(tr).length&&enemies.some(i=>lacks(i,c.s)&&!lacks(i,tr));
+   const pull=c.s===tr&&count(tr)>=3&&outside(tr).length&&count(tr)*2>=outside(tr).length;
+   const feed=c.s!==tr&&lacks(mate,c.s)&&!lacks(mate,tr);
+   const draw=c.s===tr&&outside(tr).length>0;
+   const solo=c.s!==tr&&count(c.s)===1&&count(tr)>0&&!cut;
+   const protect=count(c.s)===2&&h.some(k=>k.s===c.s&&k.r===13)&&!master(c);
+   return (master(c)?50:0)+(pull?25:0)+(feed&&!master(c)?20:0)+(solo?9:0)-(cut?58:0)-(draw&&!pull?51:0)-(protect?10:0)-cost(c)*.4;
+  }
+  const wins=best([...trick,{card:c,p}],tr)?.p===p;
+  if(current.p===mate){
+   const safe=trick.length===3||master(current.card)||current.card.s!==lead;
+   if(!safe&&wins&&c.s===lead&&master(c)&&!lacks((p+1)%4,lead))return 12;
+   return -cost(c)-(wins?30:0);
+  }
+  if(!wins)return -cost(c);
+  const behind=enemies.filter(i=>!trick.some(t=>t.p===i));
+  const risk=behind.length>0&&!master(c)&&c.s<4;
+  if(trick.length===1&&c.s===lead&&!master(c)&&c.r>=11&&current.card.r<9&&!crucial&&cards.some(x=>x.s===lead&&x.r<current.card.r))return -cost(c);
+  const reserved=c.s>=4&&h.length>5&&!crucial&&trick.length===1&&c.s===5;
+  return (reserved?15:100)-cost(c)+(risk?c.r*1.35:0)+(behind.length&&master(c)&&c.s===lead?16:0);
+ }
+ const ranked=cards.map(c=>({c,v:value(c)})).sort((a,b)=>b.v-a.v);
+ return {type:'play',id:ranked[0].c.id};
+}
+function think(g,persona=0,rand=Math.random){
+ const h=g.hands[g.turn],lead=g.trick.find(t=>!t.card.burn)?.card.s;
+ const n=g.stage!=='play'?5:g.mode==='520'?valid520(g,g.turn).length:h.filter(c=>c.s===lead).length||h.length;
+ const base=g.stage!=='play'?2100:n===1?900:n<4?1380:1850;
+ return Math.min(4100,Math.round(base+persona*135+rand()*(n===1?750:1550)));
+}
+function reaction(g,players,memory,packs,now=Date.now(),rand=Math.random){
+ if(g.trick.length!==4||now-(memory.last??-Infinity)<19500)return null;
+ const win=best(g.trick,g.trump),w=win.p;
+ const drama=g.trick.some(t=>t.card.s>=4)||win.card.s===g.trump&&g.trick[0].card.s!==g.trump||g.trick.some(t=>t.card.r===14&&t!==win);
+ const milestone=g.mode==='520'?g.tricks[w%2]+1===g.target[w%2]:g.tricks[w%2]===6;
+ if(!drama&&!milestone)return null;
+ const seats=players.map((x,i)=>x.bot?i:-1).filter(i=>i>=0);
+ if(!seats.length)return null;
+ const seat=seats.includes(w)&&rand()<.6?w:seats[Math.floor(rand()*seats.length)];
+ const style=players[seat].style??seat;
+ if(rand()>[.12,.29,.18,.36,.22][style])return null;
+ const recent=memory.recent||[];
+ const options=seat===w&&rand()<.43&&packs.length?packs.flatMap(p=>p.lines):seat%2===w%2?['👏','😎','🔥','🙌','👑','🤝','😍']:['😅','😮','😂','👏'];
+ const pool=options.filter(x=>!recent.includes(x));
+ if(!pool.length)return null;
+ const text=pool[Math.floor(rand()*pool.length)];
+ memory.last=now;memory.recent=[text,...recent].slice(0,6);
+ return {type:'phrase',seat,text};
 }
 const TEAM = p=>p%2;
 function random(n){const a=new Uint32Array(1);const limit=2**32-(2**32%n);do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%n;}
@@ -781,7 +849,7 @@ function action(g,p,m){
  throw Error('درخواست نامعتبر.');
 }
 function collect(g){
- if(g.stage!=='collect')return; const w=winner(g);g.tricks[TEAM(w)]++;g.deadline=Date.now()+10000;(g.piles??=[0,0,0,0])[w]++;g.last=w;g.trick=[];delete g.collectAt;
+ if(g.stage!=='collect')return; const w=winner(g);remember(g);g.tricks[TEAM(w)]++;g.deadline=Date.now()+10000;(g.piles??=[0,0,0,0])[w]++;g.last=w;g.trick=[];delete g.collectAt;
  if(g.mode==="520")return score520(g,w);
  if(g.tricks[TEAM(w)]===7){const t=TEAM(w);const pts=g.tricks[1-t]===0?2:1;g.score[t]+=pts;g.winner=t;g.points=pts;if(TEAM(g.hakem)!==t)g.hakem=(g.hakem+1)%4;g.stage=g.score[t]>=7?'finished':'end';g.turn=-1;}
  else{g.stage='play';g.turn=w;}
@@ -791,7 +859,7 @@ function view(g,p){
   hand:g.stage==='trump'?(p===g.hakem?g.hands[p].slice(0,5):[]):g.hands[p],counts:g.hands.map(h=>g.stage==='trump'?5:h.length)};
 }
 
-return {round520,action,view,collect,botAction}})();
+return {round520,action,view,collect,botAction,remember,think,reaction}})();
 let mode5='hokm', world5=false, practice5=null, wallet5, packs5=[], guest5=crypto.randomUUID(),quiet5=false;
 try{guest5=localStorage.getItem('hokmGuest5')||guest5;localStorage.setItem('hokmGuest5',guest5)}catch{}
 const auth5=()=>({guest:guest5,initData:tg?.initData||undefined});
@@ -809,7 +877,7 @@ async function load5(){
 }
 function account5(){
  if(!wallet5){load5();return toast('در حال دریافت موجودی…')}
- popup('🪙 '+fa5(wallet5.balance)+' سکه','<p>۱۰۰ سکه برای شروع و ۱۰ سکه در اولین ورود هر روز بعد، به وقت تهران</p><p>سکه‌ها فقط برای خرید بسته‌های بازی هستند.</p><a href="https://t.me/MMD6525" target="_blank" rel="noopener">پشتیبانی حساب · @MMD6525</a><h3>گردش اخیر</h3>'+wallet5.history.map(x=>'<div class="line"><span>'+new Date(x.at).toLocaleDateString('fa-IR')+' · '+escapeRoomText(x.label)+'</span><b dir="ltr">'+fa5(x.amount)+'</b></div>').join(''))
+ popup('🪙 '+fa5(wallet5.balance)+' سکه','<p>هر دعوت موفق ۵۰ سکه دارد. لینک دعوت در پروفایل توست.</p><p>سکه‌ها فقط برای خرید بسته‌های بازی هستند.</p><a href="https://t.me/MMD6525" target="_blank" rel="noopener">پشتیبانی حساب · @MMD6525</a><h3>گردش اخیر</h3>'+wallet5.history.map(x=>'<div class="line"><span>'+new Date(x.at).toLocaleDateString('fa-IR')+' · '+escapeRoomText(x.label)+'</span><b dir="ltr">'+fa5(x.amount)+'</b></div>').join(''))
 }
 function shop5(inGame=false){
  if(!wallet5||!packs5.length){load5();return toast('فروشگاه در حال اتصال است. دوباره امتحان کن')}
@@ -844,11 +912,11 @@ function train5(previous){
 function run5(){
  const {g,players}=practice5;
  applyRoomState({seat:0,players,host:true,mode:'520',game:engine5.view(g,0)});
- const wait=g.stage==='collect'?1400:g.stage==='redeal'?3250:g.turn===0?Math.max(0,g.deadline-Date.now()):g.stage==='bid'?2150:850;
+ const wait=g.stage==='collect'?1400:g.stage==='redeal'?3250:g.turn===0?Math.max(0,g.deadline-Date.now()):engine5.think(g,g.turn);
  if(['end','finished'].includes(g.stage))return;
  later(()=>{
   if(!practice5||g!==practice5.g||g.stage==='finished')return;
-  if(g.stage==='collect')engine5.collect(g);
+  if(g.stage==='collect'){localBanter(g,players,practice5.banter??={});engine5.collect(g);}
   else if(g.stage==='redeal')practice5.g=engine5.round520(g,true);
   else engine5.action(g,g.turn,engine5.botAction(g));
   run5()
@@ -873,17 +941,113 @@ function display5(m,old){
  if(!yes)return;
  if(g.stage==='bid'){
   $('status').textContent=G.turn===0?'چند دست می‌بری؟':'اعلام '+NAMES[G.turn];
+  if(G.turn===0&&G.connected)$('status').innerHTML='چند دست می‌بری؟ · <small id="seconds"></small>';
   if(G.turn===0&&G.connected)$('bid5').innerHTML=Array.from({length:10},(_,i)=>'<button onclick="sendRoom({type:\'bid\',n:'+(i+2)+'})">'+fa5(i+2)+'</button>').join('')
  }
  if(g.stage==='redeal')$('status').textContent='مجموع کمتر از ۱۱۰ شد؛ پخش دوباره…';
  if(g.bids.length>(old?.bidCount||0)&&old?.stage==='bid'){
-  const {p,n}=g.bids.at(-1);toast(m.players[p].name+' گفت «من '+fa5(n)+' دست می‌برم»')
+  const {p,n}=g.bids.at(-1);toast((p===m.seat?'شما گفتید':m.players[p].name+' گفت')+' «من '+fa5(n)+' دست می‌برم»')
  }
  for(let i=0;i<2;i++)if(g.eight[(i+m.seat)%2])$('sc'+i).textContent+=' 🏅'
 }
 setInterval(()=>{
  if(state?.world&&!state.game&&state.until)$('roomStatus').textContent='جست‌وجو · '+fa5(state.players.filter(p=>p.online).length)+' از ۴ نفر · '+fa5(Math.max(0,Math.ceil((state.until-Date.now())/1000)))+' ثانیه'
 },300);
+
+const league6=points=>['برنز','نقره','طلا','الماس','استاد','افسانه‌ای'][[500,1000,2000,3500,5000].filter(n=>points>=n).length];
+async function profile(){
+ try{await sync5()}catch{if(!wallet5)return toast('اتصال به حساب برقرار نشد')}
+ const w=wallet5,u=tg?.initDataUnsafe?.user,online=w.wins+w.losses;
+ popup('پروفایل من','<div class="portrait" id="portrait6">♠</div><b>'+escapeRoomText(w.verified?w.name:'بازیکن مهمان')+'</b><p class="star5">'+league6(w.points)+' · '+fa5(w.points)+' امتیاز　🪙 '+fa5(w.balance)+'</p>'+
+ '<button onclick="copy6(wallet5.code)">شناسه بازی · '+w.code+' ⧉</button>'+
+ (w.verified?'<button onclick="copy6(String(tg.initDataUnsafe.user.id))">شناسه تلگرام · '+u.id+' ⧉</button>':'<p>برای دعوت و لیگ، بازی را از تلگرام باز کن.</p>')+
+ '<div class="metrics">'+[['بازی آنلاین',online],['برد',w.wins],['باخت',w.losses],['درصد برد',Math.round(100*w.wins/(online||1))]].map(([k,v])=>'<span><b>'+fa5(v)+'</b>'+k+'</span>').join('')+'</div>'+
+ (w.verified?'<button onclick="invite6()">دعوت دوستان · '+fa5(w.invites)+' موفق</button><button onclick="board6()">جدول لیگ</button><p>۵۰ سکه برای اولین مسابقه کامل آنلاین هر دوست جدید</p>':'')+
+ (w.admin?'<button onclick="admin6()">مدیریت سکه</button>':'')+
+ '<details><summary>۱۰ مسابقه اخیر آنلاین</summary>'+ (w.recent.map(x=>'<p class="'+(x.won?'win5':'loss5')+'">'+new Date(x.at).toLocaleDateString('fa-IR')+' · '+(x.mode==='520'?'۵۲۰':'حکم')+(x.world?' جهانی':' خصوصی')+' · '+(x.won?'برد':'باخت')+' ('+fa5(x.change)+')</p>').join('')||'هنوز مسابقه‌ای کامل نشده')+'</details><button onclick="localStats()">کارنامه و افتخارات این دستگاه</button>');
+ if(w.verified&&u?.photo_url?.startsWith('https://')){const img=new Image();img.referrerPolicy='no-referrer';img.onload=()=>$('portrait6')?.replaceChildren(img);img.src=u.photo_url}
+}
+async function copy6(value){try{await navigator.clipboard.writeText(value);toast('کپی شد');close5()}catch{prompt('کپی کن',value)}}
+function invite6(){
+ const link='https://t.me/'+botUsername+'?startapp=ref_'+wallet5.code;
+ popup('دعوت دوستان','<p dir="ltr" style="overflow-wrap:anywhere">'+link+'</p><button id="copyLink6">کپی لینک</button><button id="shareLink6">ارسال در تلگرام</button>');
+ $('copyLink6').onclick=()=>copy6(link);
+ $('shareLink6').onclick=()=>tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('بیا حکم و ۵۲۰ بازی کنیم!'))
+}
+function board6(){
+ popup('برترین‌های رقابت جهانی','<p>برد یا باخت در میز چهار بازیکن واقعی ۳۰ امتیاز و در میز دارای ربات ۱۰ امتیاز دارد. امتیاز از صفر کمتر نمی‌شود.</p>'+
+ (wallet5.board.map((x,i)=>'<div class="line"><span>'+fa5(i+1)+' · '+(x.code===wallet5.code?'شما':x.code)+'</span><b>'+league6(x.points)+' · '+fa5(x.points)+'</b></div>').join('')||'هنوز نتیجه‌ای ثبت نشده'))
+}
+async function manage6(body){
+ const res=await fetch('/api/wallet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...auth5(),...body})});
+ const d=await res.json();if(!res.ok)throw Error(d.error);return d
+}
+function admin6(){
+ popup('مدیریت سکه','<input id="find6" placeholder="شناسه بازی" maxlength="12"><button id="search6">جست‌وجو</button><div id="detail6"></div>');
+ $('search6').onclick=async()=>{
+  const code=$('find6').value.trim().toLowerCase(),box=$('detail6');
+  if(!/^[a-f0-9]{12}$/.test(code)){box.textContent='شناسه بازی ۱۲ کاراکتر است';return}
+  try{
+   const w=await manage6({action:'admin',code});
+   box.innerHTML='<p>'+escapeRoomText(w.name)+' · '+code+' · '+fa5(w.balance)+' سکه</p><input type="number" id="amt6" placeholder="تعداد مثبت یا منفی"><input id="why6" maxlength="64" placeholder="دلیل اصلاح یا هدیه"><button id="adjust6">بررسی تغییر</button>'+w.history.slice(0,10).map(x=>'<p>'+escapeRoomText(x.label)+' · '+fa5(x.amount)+'</p>').join('');
+   const op=crypto.randomUUID();
+   $('adjust6').onclick=async e=>{
+    const amount=Number($('amt6').value),reason=$('why6').value.trim(),button=e.target;
+    if(!Number.isInteger(amount)||!amount||!reason||w.balance+amount<0)return alert('مبلغ یا دلیل معتبر نیست');
+    if(!confirm(code+' · '+w.name+'\n'+fa5(w.balance)+' ← '+fa5(w.balance+amount)+' سکه\n'+reason))return;
+    button.disabled=true;
+    try{const u=await manage6({action:'adjust',code,amount,reason,op});box.textContent='موجودی ثبت شد · '+fa5(u.balance)}
+    catch(err){box.textContent=err.message+' · دوباره موجودی را بررسی کن'}
+   }
+  }catch(err){box.textContent=err.message}
+ }
+}
+function localBanter(g,players,memory){
+ const m=engine5.reaction(g,players,memory,packs5);
+ if(m&&!quiet5)toast(NAMES[m.seat]+' · '+m.text);
+}
+function sound6(c){
+ SFX.card();
+ if(c.burn)return;
+ if(c.s===4)tone(125,.42,'triangle',.10,0,.45);
+ if(c.s===5)[784,988,1175].forEach((f,i)=>tone(f,.36,'sine',.065,i*.07));
+ if(c.s===0&&c.r===14)tone(587,.23,'triangle',.08,0,1.48)
+}
+function event6(old,g){
+ if((g.stage==='bid'&&!g.bids.length||g.stage==='trump')&&old?.stage!==g.stage)SFX.deal();
+ if(g.stage==='play'&&old?.stage==='trump')SFX.deal();
+ const last=G.trick.at(-1);
+ if(last?.fresh&&G.trick.length===(old?.trick?.length||0)+1)sound6(last.card);
+ if(G.turn===0&&(!old||old.turn!==0||old.stage!==g.stage)&&['bid','play','trump'].includes(g.stage))later(SFX.tick,160);
+ if(old?.stage==='collect'&&g.stage!=='collect'){
+  if(G.msg)(g.winner===null?g.log.at(-1).delta[state.seat%2]>0:g.winner===state.seat%2)?SFX.roundWin():SFX.roundLose();
+  else ((g.last+state.seat)%2===0?SFX.trickWin:SFX.trickLose)();
+ }
+}
+let bg6=true,musicBus;
+try{bg6=localStorage.getItem('hokm-music')!=='off'}catch{}
+function musicLabel(){document.querySelectorAll('.music').forEach(b=>b.textContent=bg6?'♫ قطع آهنگ':'♫ پخش آهنگ')}
+function music(){bg6=!bg6;try{localStorage.setItem('hokm-music',bg6?'on':'off')}catch{}runMusic6()}
+function runMusic6(){
+ musicLabel();clearInterval(musicTimer);musicTimer=null;
+ if(musicBus){musicBus.disconnect();musicBus=null}
+ if(!bg6||document.hidden)return;
+ const ctx=ac();if(!ctx)return;
+ musicBus=ctx.createGain();musicBus.gain.value=.7;musicBus.connect(ctx.destination);
+ const tick=()=>{
+ const i=beat++%32;
+ if(i%8===0)tone([110,87.31,130.81,98][i/8],3,'sine',.047,0,0,musicBus);
+ const note=[330,440,494,523,0,494,440,330,349,440,523,659,0,523,440,0,392,494,523,587,659,0,523,392,294,392,440,494,0,440,392,0][i];
+ if(note)tone(note,1.35,'sine',.032,0,0,musicBus)
+ };tick();musicTimer=setInterval(tick,460)
+}
+let touched6=false;
+for(const ev of ['pointerdown','touchend','keydown','click'])document.addEventListener(ev,e=>{
+ if(!e.isTrusted)return;touched6=true;ac();
+ if(bg6&&!musicTimer&&!e.target.closest?.('.music'))runMusic6()
+},{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(touched6)runMusic6()});
+musicLabel();
 
 initTelegram();load5();
 </script>
