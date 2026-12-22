@@ -1,4 +1,5 @@
-import {round520,botAction} from './five.js';
+import {profiles,directory,recordMatch} from './social.js';
+import {round520,botAction,think,reaction} from './five.js';
 import {person,identity,bot,fill,start,create,enqueue,call,wallet,packs} from './club.js';
 import {legal,newRound,action,collect,view} from './game.js';
 import {playerIdentity,telegramWebhook} from './telegram.js';
@@ -12,7 +13,7 @@ export class Room {
  sockets(){return this.state.getWebSockets().filter(ws=>ws.readyState===1);}
  online(p){return p.bot|| this.sockets().some(ws=>ws.deserializeAttachment()?.id===p.id);}
  send(ws,data){try{ws.send(JSON.stringify(data));}catch{}}
- snapshot(p){const d=this.data;return {type:'state',world:d.world,until:d.until,mode:d.mode,players:d.players.map((x,i)=>({name:x.name,bot:!!x.bot,seat:i,online:this.online(x)})),seat:d.players.indexOf(p),watch:!!d.watch,disconnectedUntil:d.disconnectUntil,abandoned:d.abandoned,host:d.hostId?d.hostId===p.id:d.players[0]===p,game:view(d.game,d.players.indexOf(p))};}
+ snapshot(p){const d=this.data;return {type:'state',votes:d.votes||[],world:d.world,until:d.until,mode:d.mode,players:d.players.map((x,i)=>({name:x.name,bot:!!x.bot,seat:i,online:this.online(x)})),seat:d.players.indexOf(p),watch:!!d.watch,disconnectedUntil:d.disconnectUntil,abandoned:d.abandoned,host:d.hostId?d.hostId===p.id:d.players[0]===p,game:view(d.game,d.players.indexOf(p))};}
  broadcast(){if(!this.data)return;for(const ws of this.sockets()){const p=this.data.players.find(p=>p.id===ws.deserializeAttachment()?.id);if(p)this.send(ws,this.snapshot(p));}}
  async save(){
  const d=this.data;
@@ -26,13 +27,17 @@ export class Room {
   if(!g&&!d.world)for(const p of d.players)if(!p.bot&&!this.online(p)&&p.joined)at=Math.min(at,p.joined+30000);
   if(g?.stage==='collect')at=g.collectAt;
   else if(['play','trump','bid'].includes(g?.stage)){
-   if(d.players.every(p=>this.online(p))){g.deadline??=Date.now()+(g.stage==='trump'?15000:10000);if(d.players[g.turn]?.bot)g.deadline=Math.min(g.deadline,Date.now()+(g.stage==='bid'?2100:850));at=g.deadline;}
-   else {g.deadline=null;d.disconnectUntil??=Date.now()+30000;if(!d.abandoned)at=d.disconnectUntil;}
+   if(d.players.every(p=>this.online(p))){g.deadline??=Date.now()+(g.stage==='bid'?30000:g.stage==='trump'?15000:10000);if(d.players[g.turn]?.bot){
+    const key=[g.stage,g.turn,g.bids?.length,g.trick.length,...g.tricks].join('/');
+    if(g.thinking!==key){g.thinking=key;g.deadline=Date.now()+think(g,d.players[g.turn].style)}
+   }at=g.deadline;}
+   else {delete g.thinking;g.deadline=null;d.disconnectUntil??=Date.now()+30000;if(!d.abandoned)at=d.disconnectUntil;}
   }
   await this.state.storage.setAlarm(Math.min(at,d.expires));
  }
  fetch(req){return this.run(async()=>{
   const u=new URL(req.url);
+  if(u.pathname==='/directory')return directory(this.state.storage,await req.json());
   if(u.pathname==='/wallet')return wallet(this.state.storage,await req.json());
   if(u.pathname==='/queue')return enqueue(this,await req.json());
   if(u.pathname==='/init'&&req.method==='POST'){
@@ -77,6 +82,11 @@ export class Room {
   const d=this.data,p=d.players.find(x=>x.id===ws.deserializeAttachment()?.id);if(!p)return;const seat=d.players.indexOf(p);
   try{
    const m=JSON.parse(raw);
+   if(m.type==='again'&&d.game?.stage==='finished'){
+    if(!(d.votes??=[]).includes(seat))d.votes.push(seat);
+    if(d.players.every((x,i)=>x.bot||d.votes.includes(i)&&this.online(x)))start(d);
+    await this.save();this.broadcast();return;
+   }
    if(m.type==='phrase'){
     if(!d.game||!p.account||!Number.isInteger(m.pack)||!Number.isInteger(m.index)||!packs[m.pack]?.lines[m.index]||Date.now()-(p.emoteAt||0)<2500)return;
     p.emoteAt=Date.now();
@@ -100,7 +110,7 @@ export class Room {
     if(d.game&&d.players[0].bot)d.hostId=d.players.find(x=>!x.bot).id;
    }
    else if(m.type==='start'){if(d.world||seat!==0||d.game||d.players.length!==4||!d.players.every(x=>this.online(x)))throw Error('هر چهار بازیکن باید متصل باشند و میزبان شروع کند.');start(d);}
-   else if(m.type==='next'){if((d.hostId?d.hostId!==p.id:seat!==0)||!['end','finished'].includes(d.game?.stage))throw Error('فقط میزبان می‌تواند دور بعد را شروع کند.');if(!d.players.every(x=>this.online(x)))throw Error('منتظر اتصال همه بازیکنان بمانید.');start(d,true);}
+   else if(m.type==='next'){if((d.hostId?d.hostId!==p.id:seat!==0)||d.game?.stage!=='end')throw Error('فقط میزبان می‌تواند دور بعد را شروع کند.');if(!d.players.every(x=>this.online(x)))throw Error('منتظر اتصال همه بازیکنان بمانید.');start(d,true);}
    else{if(!d.game)throw Error('بازی شروع نشده.');if(!d.players.every(x=>this.online(x)))throw Error('منتظر اتصال مجدد بازیکنان بمانید.');if(d.game.deadline&&Date.now()>d.game.deadline)throw Error('زمان تمام شد');action(d.game,seat,m);}
    await this.save();this.broadcast();
   }catch(e){this.send(ws,{type:'error',message:e.message||'خطا'});}
@@ -118,7 +128,12 @@ export class Room {
   fill(d);start(d);
  }else if(g?.stage==='redeal'&&now>=g.deadline){d.game=round520(g,true)}
  else if(g?.stage==='collect'&&now>=g.collectAt){
+  const comment=reaction(g,d.players,d.banter??={},packs);
+  if(comment)for(const ws of this.sockets())this.send(ws,comment);
   const cards=g.trick.map(t=>({p:t.p,s:t.card.s,r:t.card.r}));collect(g);
+  if(g.stage==='finished'&&d.match&&!d.recorded){
+   await recordMatch(this.env,d);d.recorded=true;
+  }
   if(d.watch)d.replay=[...(Array.isArray(d.replay)?d.replay.slice(-9):[]),{time:now,cards,last:g.last,tricks:g.tricks.slice(),score:g.score.slice(),trump:g.trump}];
  }else if(['play','trump','bid'].includes(g?.stage)){
   if(!d.players.every(p=>this.online(p))){if(now>=d.disconnectUntil)d.abandoned=true;}
@@ -130,13 +145,13 @@ export class Room {
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);const path=u.pathname;
- if(path==='/api/health')return json({status:'ok',version:3,release:5,telegramConfigured:!!(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_WEBHOOK_SECRET)});
+ if(path==='/api/health')return json({status:'ok',version:3,release:6,telegramConfigured:!!(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_WEBHOOK_SECRET)});
  if(path==='/api/telegram/webhook')return telegramWebhook(req,env);
  if(path==='/api/config')return json({botUsername:'reghabathokmbot',telegramOnly:env.TELEGRAM_ONLY==='1'});
  if(path==='/api/packs')return json(packs);
  if(['/api/rooms','/api/queue','/api/wallet'].includes(path)&&req.method==='POST'){
   let b,raw;try{raw=await req.json();b=await identity(raw,env)}catch(e){return json({error:e.message},401)}
-  if(path==='/api/wallet')return b.account?call(env,'wallet:'+b.account,'wallet',{action:raw.action,pack:raw.pack}):json({error:'نشست معتبر لازم است'},401);
+  if(path==='/api/wallet')return profiles(env,b,raw);
   if(path==='/api/queue')return call(env,'queue:'+b.mode,'queue',b);
   return json(await create(env,b))
  }

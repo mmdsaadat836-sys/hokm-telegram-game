@@ -1,4 +1,4 @@
-import {best,valid520,bid,score520} from './five.js';
+import {best,valid520,bid,score520,remember} from './five.js';
 export const TEAM = p=>p%2;
 function random(n){const a=new Uint32Array(1);const limit=2**32-(2**32%n);do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%n;}
 export function newRound(score=[0,0],hakem=random(4)){
@@ -15,7 +15,7 @@ export function action(g,p,m){
  throw Error('درخواست نامعتبر.');
 }
 export function collect(g){
- if(g.stage!=='collect')return; const w=winner(g);g.tricks[TEAM(w)]++;g.deadline=Date.now()+10000;(g.piles??=[0,0,0,0])[w]++;g.last=w;g.trick=[];delete g.collectAt;
+ if(g.stage!=='collect')return; const w=winner(g);remember(g);g.tricks[TEAM(w)]++;g.deadline=Date.now()+10000;(g.piles??=[0,0,0,0])[w]++;g.last=w;g.trick=[];delete g.collectAt;
  if(g.mode==="520")return score520(g,w);
  if(g.tricks[TEAM(w)]===7){const t=TEAM(w);const pts=g.tricks[1-t]===0?2:1;g.score[t]+=pts;g.winner=t;g.points=pts;if(TEAM(g.hakem)!==t)g.hakem=(g.hakem+1)%4;g.stage=g.score[t]>=7?'finished':'end';g.turn=-1;}
  else{g.stage='play';g.turn=w;}

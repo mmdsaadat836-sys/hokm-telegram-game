@@ -41,14 +41,14 @@ test('first contract and mandatory eight, penalty and no overtricks',()=>{
 });
 class Ctx{
  data=new Map();sockets=[];
- storage={get:async k=>structuredClone(this.data.get(k)),put:async(k,v)=>this.data.set(k,structuredClone(v)),setAlarm:async t=>this.at=t,deleteAll:async()=>this.data.clear(),deleteAlarm:async()=>{}};
+ storage={get:async k=>structuredClone(this.data.get(k)),put:async(k,v)=>typeof k==='object'?Object.entries(k).forEach(([key,val])=>this.data.set(key,structuredClone(val))):this.data.set(k,structuredClone(v)),setAlarm:async t=>this.at=t,deleteAll:async()=>this.data.clear(),deleteAlarm:async()=>{}};
  blockConcurrencyWhile(f){this.ready=f()}getWebSockets(){return this.sockets}
 }
-test('wallet once daily, price integrity, no double charge',async()=>{
+test('wallet no free daily coins, price integrity, no double charge',async()=>{
  const ctx=new Ctx(),op=async(day,body={})=>(await wallet(ctx.storage,body,day*86400000)).json();
- assert.equal((await op(1)).balance,100);assert.equal((await op(2)).balance,110);assert.equal((await op(2)).balance,110);
+ assert.equal((await op(1)).balance,0);assert.equal((await op(2)).balance,0);assert.equal((await op(2)).balance,0);
  const b={action:'buy',pack:0,price:0};assert.ok((await op(2,b)).error);
- for(let i=3;i<=41;i++)await op(i);
+ for(let i=1;i<=10;i++)await op(3,{action:'reward',op:String(i)});
  assert.equal((await op(41,b)).balance,0);assert.deepEqual((await op(41,b)).owned,[0]);
  assert.ok(packs.every(p=>p.lines.length===10));assert.equal(new Set(names).size,500);
 });
@@ -83,4 +83,57 @@ test('independent queues and one minute autofill',async()=>{
  let r=map.get(code);for(let p of r.data.players)connect(r,p);
  assert.ok(r.data.until>Date.now()+58000);r.data.until=Date.now()-1;await r.alarm();
  assert.equal(r.data.players.filter(p=>p.bot).length,2);assert.equal(r.data.game.stage,'bid')
+});
+import {think,remember,reaction} from './five.js';
+import {profiles,recordMatch} from './social.js';
+test('decision uses only own cards, partner winning, remembers public void, thinks longer',()=>{
+ const card=(s,r)=>({s,r,id:s*20+r});
+ const h=[card(2,9),card(2,14),card(2,11)];
+ const g={stage:'play',turn:0,hands:[h],trump:0,tricks:[1,2],trick:[{p:1,card:card(2,5)},{p:2,card:card(2,12)},{p:3,card:card(3,7)}]};
+ for(const i of [1,2,3])Object.defineProperty(g.hands,i,{get(){throw Error('private hand')}})
+ assert.equal(botAction(g).id,49);
+ const slow=think(g,1,()=>.5);
+ g.hands[0]=[h[0]];assert.ok(think(g,1,()=>.5)<slow);
+ g.trick.push({p:0,card:h[0]});remember(g);assert.equal(g.memory.void[3],4);
+ assert.equal(g.memory.seen.length,4);
+});
+test('reaction only on events with silence and no duplicates',()=>{
+ const g={trump:0,tricks:[0,0],trick:[2,3,4,5].map((r,p)=>({p,card:{s:1,r}}))};
+ const players=g.trick.map(()=>({bot:true,style:1})),mem={};
+ const say=t=>reaction(g,players,mem,packs,t,()=>0);
+ assert.equal(say(1),null);g.trick[3].card.s=0;
+ const a=say(2);assert.ok(a);assert.equal(say(15000),null);assert.notEqual(say(22000).text,a.text);
+});
+test('bid clock is thirty seconds',()=>{
+ let g=round520();for(let i=0;i<4;i++){assert.ok(g.deadline-Date.now()>29000);action(g,g.turn,{type:'bid',n:3})}
+ assert.ok(g.deadline-Date.now()<=10000)
+});
+test('only verified owner adjusts, invite and match replay safe',async()=>{
+ const user=i=>({account:'tg-'+i,telegramId:''+i,name:'user'+i});
+ const read=async(i,b={})=>(await profiles(env,user(i),b)).json();
+ const a=await read(300);
+ const b=await read(301,{initData:'start_param=ref_'+a.code});
+ const d={match:crypto.randomUUID(),players:[user(301)],world:true,game:{winner:0}};
+ await recordMatch(env,d);await recordMatch(env,d);d.match=crypto.randomUUID();await recordMatch(env,d);
+ assert.equal((await read(300)).balance,50);
+ assert.equal((await read(301)).wins,2);
+ let request={action:'adjust',op:crypto.randomUUID(),reason:'test',amount:100,code:b.code};
+ assert.equal((await profiles(env,user(302),request)).status,403);
+ env.OWNER_TELEGRAM_ID='302';await read(302,request);await read(302,request);
+ assert.equal((await read(301)).balance,100);delete env.OWNER_TELEGRAM_ID;
+});
+test('rematch requires each human once; bots auto accept',async()=>{
+ const {code}=await(await post('rooms',{name:'a'})).json();
+ await post('rooms/'+code+'/join',{name:'b'});
+ const r=map.get(code),d=r.data,a=connect(r,d.players[0]),b=connect(r,d.players[1]);
+ await r.webSocketMessage(a,'{"type":"start"}');
+ d.game.stage='finished';
+ const id=d.match;
+ await r.webSocketMessage(a,'{"type":"again"}');await r.webSocketMessage(a,'{"type":"again"}');
+ assert.equal(d.match,id);assert.equal(d.votes.length,1);
+ await r.webSocketMessage(b,'{"type":"again"}');assert.notEqual(d.match,id);assert.equal(d.game.stage,'trump')
+});
+test('existing balances and purchases survive migration',async()=>{
+ const c=new Ctx();await c.storage.put('wallet',{balance:117,owned:[1],day:0,history:[]});
+ const w=await(await wallet(c.storage,{})).json();assert.equal(w.balance,117);assert.deepEqual(w.owned,[1])
 });

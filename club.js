@@ -20,7 +20,8 @@ export function bot(d){
 export function fill(d){while(d.players.length<4)d.players.push(bot(d))}
 export function start(d,next=false){
  const g=next&&d.game?.stage==='end'?d.game:null;
- d.replay=null;d.game=d.mode==='520'?round520(g):g?newRound(g.score,g.hakem):newRound();
+ if(!g){d.match=crypto.randomUUID();d.banter={};delete d.recorded}
+ d.votes=[];d.replay=null;d.game=d.mode==='520'?round520(g):g?newRound(g.score,g.hakem):newRound();
  delete d.until;
 }
 export async function identity(b,env){
@@ -29,11 +30,27 @@ export async function identity(b,env){
  return {...user,account,mode:b.mode==='520'?'520':'hokm',seat:b.seat};
 }
 export async function wallet(storage,b,now=Date.now()){
- const day=Math.floor((now+12600000)/86400000);
+ 
  let w=await storage.get('wallet'),dirty=!w;
- if(!w)w={balance:100,day,owned:[],history:[{at:now,amount:100,label:'هدیه ورود'}]};
+ if(!w)w={balance:0,owned:[],history:[],ref:b.ref||null};
+ if(!w.code){w.code=crypto.randomUUID().replaceAll('-','').slice(0,12);w.wins=0;w.losses=0;w.points=0;w.invites=0;w.recent=[];dirty=true}
+ if(b.name&&w.name!==b.name){w.name=b.name;dirty=true}
+ const {ref,...visible}=w;
+ if(b.action==='admin')return json(visible);
+ if(b.action==='adjust'&&(!Number.isSafeInteger(b.amount)||!b.amount||Math.abs(b.amount)>1000000||!b.reason?.trim?.()||!/^[-a-f0-9]{36}$/.test(b.op)))return json({error:'مقدار یا دلیل نامعتبر'},400);
+ const event=['adjust','reward','finish'].includes(b.action)?b.action+':'+b.op:null;
+ if(event&&await storage.get(event))return json({...visible,inviter:b.action==='finish'&&w.first===b.op?ref:null});
  function add(amount,label){w.balance+=amount;w.history.unshift({amount,label,at:now});w.history.length=Math.min(w.history.length,40);dirty=true}
- if(w.day<day){w.day=day;add(10,'هدیه روزانه')}
+ if(b.action==='adjust'){
+  if(w.balance+b.amount<0)return json({error:'موجودی کافی نیست'},409);
+  add(b.amount,'اصلاح مدیریت · '+b.reason.trim().slice(0,64));
+ }
+ if(b.action==='reward'){w.invites++;add(50,'دعوت موفق')}
+ if(b.action==='finish'){
+  w.first??=b.op;w[b.result.won?'wins':'losses']++;
+  w.points=Math.max(0,w.points+b.result.change);
+  w.recent=[{...b.result,at:now},...w.recent].slice(0,10);dirty=true;
+ }
  if(b.action==='buy'){
   const i=b.pack;
   if(!Number.isInteger(i)||!packs[i])return json({error:'بسته نامعتبر'},400);
@@ -42,8 +59,10 @@ export async function wallet(storage,b,now=Date.now()){
    add(-packs[i].price,packs[i].title);w.owned.push(i)
   }
  }
- if(dirty)await storage.put('wallet',w);
- return json(w)
+ if(event)await storage.put({wallet:w,[event]:b.action==='adjust'?{owner:b.owner,amount:b.amount,reason:b.reason.slice(0,64),at:now}:true});
+ else if(dirty)await storage.put('wallet',w);
+ const {ref:hidden,...out}=w;
+ return json({...out,inviter:b.action==='finish'&&w.first===b.op?ref:null})
 }
 export async function create(env,b){
  for(let i=0;i<8;i++){
