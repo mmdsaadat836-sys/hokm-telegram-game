@@ -163,3 +163,30 @@ test('fees refund failed starts and charge only people',async()=>{
  assert.equal((await bank('bob')).balance,0);
  assert.equal((await post('queue',{fee:51,name:'A'})).status,400)
 });
+test('sale inbox, approval, rejection and replay protection',async()=>{
+ const account='tg-888',bank=b=>call(env,'wallet:'+account,'wallet',b).then(r=>r.json());
+ const queue=b=>call(env,'sales8','sales',{account,...b});
+ await bank({action:'adjust',amount:10000,reason:'test',op:crypto.randomUUID()});
+ const store=map.get('sales8')|| (env.ROOMS.get('sales8'),map.get('sales8'));
+ store.state.storage.delete=async k=>store.state.data.delete(k);
+ store.state.storage.list=async({prefix})=>new Map([...store.state.data].filter(([k])=>k.startsWith(prefix)));
+ assert.equal((await queue({action:'sell',op:crypto.randomUUID(),amount:999})).status,400);
+ for(const status of ['rejected','approved']){
+ const op=crypto.randomUUID(),sell={action:'sell',amount:10000,op};
+ assert.ok((await queue(sell)).ok);
+ assert.equal((await bank({})).balance,0);
+ assert.equal((await queue(sell)).status,409);
+ assert.equal((await (await queue({action:'sales'})).json()).rows[0].amount,10000);
+ const cmd={action:'decide',status,op};
+ assert.ok((await queue(cmd)).ok);
+ assert.equal((await queue(cmd)).status,404);
+ assert.equal((await bank({})).balance,status==='approved'?0:10000);
+ assert.equal((await (await queue({action:'sales'})).json()).rows.length,0)
+ }
+ for(const action of ['sell','decide','sales'])assert.equal((await post('wallet',{action,guest:crypto.randomUUID()})).status,403)
+});
+test('bot timing one to three seconds, typical move near 1.5s',()=>{
+ const g=round520();
+ const times=Array.from({length:1001},(_,i)=>think(g,1,()=>i/1000));
+ assert.ok(times[0]>=1000&&times.at(-1)<=3000&&Math.abs(times[500]-1500)<100)
+});

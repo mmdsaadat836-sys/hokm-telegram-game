@@ -113,8 +113,8 @@ export function botAction(g){
 export function think(g,persona=0,rand=Math.random){
  const h=g.hands[g.turn],lead=g.trick.find(t=>!t.card.burn)?.card.s;
  const n=g.stage!=='play'?5:g.mode==='520'?valid520(g,g.turn).length:h.filter(c=>c.s===lead).length||h.length;
- const base=g.stage!=='play'?2100:n===1?900:n<4?1380:1850;
- return Math.min(4100,Math.round(base+persona*135+rand()*(n===1?750:1550)));
+ const base=n===1?1000:n<4?1120:1190;
+ return Math.min(3000,Math.round(base+persona*35+1800*rand()**2.6));
 }
 export function reaction(g,players,memory,packs,now=Date.now(),rand=Math.random){
  if(g.trick.length!==4||now-(memory.last??-Infinity)<19500)return null;

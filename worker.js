@@ -1,4 +1,4 @@
-import {profiles,directory,recordMatch} from './social.js';
+import {admin,profiles,directory,recordMatch} from './social.js';
 import {round520,botAction,think,reaction} from './five.js';
 import {person,identity,bot,fill,start,create,enqueue,call,wallet,packs,begin,canEnter} from './club.js';
 import {legal,newRound,action,collect,view} from './game.js';
@@ -37,6 +37,7 @@ export class Room {
  }
  fetch(req){return this.run(async()=>{
   const u=new URL(req.url);
+  if(u.pathname==='/sales')return sales8(this,await req.json());
   if(u.pathname==='/directory')return directory(this.state.storage,await req.json());
   if(u.pathname==='/wallet')return wallet(this.state.storage,await req.json());
   if(u.pathname==='/queue')return enqueue(this,await req.json());
@@ -148,14 +149,19 @@ export class Room {
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);const path=u.pathname;
- if(path==='/api/health')return json({status:'ok',version:3,release:7,telegramConfigured:!!(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_WEBHOOK_SECRET)});
+ if(path==='/api/health')return json({status:'ok',version:3,release:8,telegramConfigured:!!(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_WEBHOOK_SECRET)});
  if(path==='/api/telegram/webhook')return telegramWebhook(req,env);
  if(path==='/api/config')return json({botUsername:'reghabathokmbot',telegramOnly:env.TELEGRAM_ONLY==='1'});
  if(path==='/api/packs')return json(packs);
  if(['/api/rooms','/api/queue','/api/wallet'].includes(path)&&req.method==='POST'){
   let b,raw;try{raw=await req.json();b=await identity(raw,env)}catch(e){return json({error:e.message},401)}
   if(path==='/api/wallet'){
-   if(['adjust','admin'].includes(raw.action)&&!await telegramSignature(raw.initData,env.TELEGRAM_BOT_TOKEN))return json({error:'از آخرین نسخه تلگرام وارد شوید.'},403);
+   if(['sell','sales','decide'].includes(raw.action)){
+    if(!b.telegramId||!await telegramSignature(raw.initData,env.TELEGRAM_BOT_TOKEN))return json({error:'بازی را از داخل تلگرام دوباره باز کن.'},403);
+    if(raw.action!=='sell'&&!await admin(b,env))return json({error:'دسترسی ندارید'},403);
+    return call(env,'sales8','sales',{action:raw.action,account:b.account,op:raw.op,amount:raw.amount,status:raw.status})
+   }
+   if(['adjust','admin','sell','sales','decide'].includes(raw.action)&&!await telegramSignature(raw.initData,env.TELEGRAM_BOT_TOKEN))return json({error:'از آخرین نسخه تلگرام وارد شوید.'},403);
    return profiles(env,b,raw)
   }
   if(!Number.isSafeInteger(b.fee)||b.fee<0||b.fee>1000000||path==='/api/queue'&&![0,100,500,1000].includes(b.fee))return json({error:'ورودی نامعتبر'},400);
@@ -168,3 +174,32 @@ export default {async fetch(req,env){
  if(path.startsWith('/api/'))return json({error:'مسیر نامعتبر'},404);
  return env.ASSETS.fetch(req);
 }};
+
+async function sales8(room,b){
+ const store=room.state.storage,bank=(a,data)=>call(room.env,'wallet:'+a,'wallet',data);
+ if(b.action==='sell'){
+  if(!/^[0-9a-f-]{36}$/.test(b.op)||!Number.isSafeInteger(b.amount)||b.amount<1000)return json({error:'درخواست نامعتبر'},400);
+  const key='pending:'+b.op;
+  if(await store.get(key))return json({error:'درخواست تکراری'},409);
+  await store.put(key,b.account);
+  const r=await bank(b.account,{action:'reserve',amount:b.amount,op:b.op});
+  if(!r.ok)await store.delete(key);
+  return r
+ }
+ if(b.action==='decide'){
+  const key='pending:'+b.op,a=await store.get(key);
+  if(!a)return json({error:'درخواست یافت نشد'},404);
+  const r=await bank(a,{action:'resolve',op:b.op,status:b.status,owner:b.account});
+  if(r.ok)await store.delete(key);
+  return r
+ }
+ const rows=[];
+ for(const [key,a] of await store.list({prefix:'pending:',limit:25})){
+  const r=await bank(a,{action:'profile'});
+  if(!r.ok)return r;
+  const w=await r.json();
+  if(w.sale?.status==='pending'&&key==='pending:'+w.sale.id)rows.push({...w.sale,name:w.name,code:w.code});
+  else await store.delete(key)
+ }
+ return json({rows:rows.sort((a,b)=>a.at-b.at)})
+}

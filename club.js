@@ -49,6 +49,21 @@ export async function wallet(storage,b,now=Date.now()){
  const event=['entry','return','adjust','reward','finish'].includes(b.action)?b.action+':'+b.op:null;
  if(event&&await storage.get(event))return json({...visible,inviter:b.action==='finish'&&w.first===b.op?ref:null});
  function add(amount,label){w.balance+=amount;w.history.unshift({amount,label,at:now});w.history.length=Math.min(w.history.length,40);dirty=true}
+ if(b.action==='reserve'){
+  if(!Number.isSafeInteger(b.amount)||b.amount<1000||b.amount>w.balance)return json({error:'حداقل ۱۰۰۰ سکه و حداکثر موجودی آزاد را وارد کن.'},400);
+  if(w.sale?.status==='pending'||await storage.get('sale:'+b.op))return json({error:'این درخواست قبلاً ثبت شده یا درخواست دیگری در انتظار است.'},409);
+  w.sale={id:b.op,amount:b.amount,at:now,status:'pending'};
+  add(-b.amount,'رزرو برای درخواست فروش');
+  await storage.put({wallet:w,['sale:'+b.op]:true});dirty=false
+ }
+ if(b.action==='resolve'){
+  const s=w.sale;
+  if(!s||s.id!==b.op||s.status!=='pending'||!['approved','rejected'].includes(b.status))return json({error:'درخواست فعال نیست.'},409);
+  s.status=b.status;s.updated=now;
+  if(s.status==='rejected')add(s.amount,'برگشت سکه · رد درخواست');
+  else add(0,'تأیید فروش '+s.amount+' سکه توسط مدیر');
+  await storage.put({wallet:w,['sale:'+s.id]:{...s,owner:b.owner}});dirty=false
+ }
  if(b.action==='entry'){
   if(w.balance<b.fee)return json({error:'سکه کافی نیست'},409);
   add(-b.fee,'ورودی مسابقه');
