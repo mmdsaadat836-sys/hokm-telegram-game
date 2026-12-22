@@ -357,7 +357,7 @@ function choose(p){
  return G.hands[p].find(c=>c.id===id)
 }
 function waitBot6(fn=aiMove,delay=engine5.think(G,G.turn)){
- G.deadline=Date.now()+delay;G.duration=delay;later(fn,delay)
+ G.deadline=Date.now()+delay;G.duration=delay;G.botRing=true;later(fn,delay)
 }
 /* ---------- جریان بازی ---------- */
 function startGame(){
@@ -386,7 +386,7 @@ function newRound(){
   render();
   dealFly(5, () => {
     G.stage = 'trump'; G.chooserAnim = true; render();
-    if (G.hakem !== 0) waitBot6(() => setTrump(aiTrump(G.first5)), 1700+Math.random()*1800);
+    if (G.hakem !== 0) waitBot6(() => setTrump(aiTrump(G.first5)), 1150+1800*Math.random()**2.6);
   });
 }
 function setTrump(s){
@@ -618,7 +618,7 @@ function applyRoomState(m){
  const g=m.game, me=m.seat, rel=p=>p<0?-1:(p-me+4)%4, abs=p=>(p+me)%4, team=me%2;
  const old=G;if(m.fee&&(!old||old.stage==="finished"&&g.stage!=="finished"))sync5().catch(()=>{});const connected=n===4;
  NAMES.splice(0,4,'شما',m.players[abs(1)].name,m.players[abs(2)].name,m.players[abs(3)].name);
- G={mode:g.mode,legal:g.legal,bidCount:g.bids?.length,online:true,piles:[0,1,2,3].map(p=>g.piles?.[abs(p)]||0),deadline:g.deadline,duration:old?.deadline===g.deadline?old.duration:Math.max(1,g.deadline-Date.now()),dealAnim:old?.stage==="trump"&&g.stage==="play",connected,id:++uid,score:[g.score[team],g.score[1-team]],tricks:[g.tricks[team],g.tricks[1-team]],hakem:rel(g.hakem),turn:rel(g.turn),trump:g.trump,stage:g.stage,first5:g.hand,hands:[g.hand,[],[],[]],counts:[0,1,2,3].map(p=>g.counts[abs(p)]),trick:g.trick.map(t=>({p:rel(t.p),card:t.card,fresh:!old?.trick?.some(x=>x.card.id===t.card.id)})),hint:null,msg:null};
+ G={mode:g.mode,legal:g.legal,bidCount:g.bids?.length,online:true,piles:[0,1,2,3].map(p=>g.piles?.[abs(p)]||0),botRing:!!m.players[g.stage==='trump'?g.hakem:g.turn]?.bot,deadline:g.deadline,duration:old?.deadline===g.deadline?old.duration:Math.max(1,g.deadline-Date.now()),dealAnim:old?.stage==="trump"&&g.stage==="play",connected,id:++uid,score:[g.score[team],g.score[1-team]],tricks:[g.tricks[team],g.tricks[1-team]],hakem:rel(g.hakem),turn:rel(g.turn),trump:g.trump,stage:g.stage,first5:g.hand,hands:[g.hand,[],[],[]],counts:[0,1,2,3].map(p=>g.counts[abs(p)]),trick:g.trick.map(t=>({p:rel(t.p),card:t.card,fresh:!old?.trick?.some(x=>x.card.id===t.card.id)})),hint:null,msg:null};
  if(g.stage==='end'||g.stage==='finished'){const won=g.winner===team;if(!g.mode&&old?.stage==='collect')result(won,g.points===2);G.msg={title:g.stage==='finished'?(won?'تیم شما برنده شد':'تیم حریف برنده شد'):(won?'این دور رو بردی!':'این دور رو باختی'),text:'تیم '+(won?'شما':'حریف')+' '+g.points+' امتیاز گرفت. نتیجه: '+G.score.join(' - ')+(m.host?'':'؛ منتظر میزبان بمانید.'),btn:g.stage==='finished'?'بازی جدید':'دور بعد',act:m.host?'roomNext()':null};}
  if(G.msg&&g.mode==='520'){
   const row=g.log.at(-1),v=row.delta[team];
@@ -683,16 +683,17 @@ function result(win,kot){stats.rounds++;if(win){stats.wins++;if(kot)stats.kot++}
 function localStats(){popup('کارنامه من','<p>دورهای کامل روی این دستگاه، شامل تمرین</p><p>برد '+stats.wins+' • باخت '+(stats.rounds-stats.wins)+' • '+Math.round(100*stats.wins/(stats.rounds||1))+'٪ برد</p><p>'+[[stats.wins,'اولین برد'],[stats.kot,'کوت'],[stats.wins>=10,'ده برد']].map(([v,n])=>(v?'🏅':'🔒')+n).join('　')+'</p>')}
 function clock(){
  const p=G.stage==='trump'?G.hakem:['play','bid'].includes(G.stage)?G.turn:-1;
- if(!G.online&&G.clockKey!==G.stage+p){G.clockKey=G.stage+p;G.duration=null;G.deadline=Date.now()+(G.stage==='trump'?15000:10000)}
+ if(!G.online&&G.clockKey!==G.stage+p){G.clockKey=G.stage+p;G.botRing=false;G.duration=null;G.deadline=Date.now()+(G.stage==='trump'?15000:10000)}
  G.active=p;
 }
 requestAnimationFrame(function ring7(){
  requestAnimationFrame(ring7);
  if(!G||!(G.active>=0)||!G.deadline)return;
  const ms=Math.max(0,G.deadline-Date.now()),f=$(faces[G.active]).querySelector('.face');
- const pct=Math.min(100,100*ms/(G.duration||(G.stage==='bid'?30000:G.stage==='trump'?15000:10000)));
+ const shown=G.botRing?Math.max(0,10000-G.duration+ms):ms;
+ const pct=G.botRing?Math.min(100,shown/100):Math.min(100,100*ms/(G.duration||(G.stage==='bid'?30000:G.stage==='trump'?15000:10000)));
  f?.style.setProperty('--pct',pct+'%');f?.style.setProperty('--tint',pct>50?'#50e6a0':pct>23?'#f6cd7c':'#ff6355');
- if($('seconds'))$('seconds').textContent=Math.ceil(ms/1000);
+ if($('seconds'))$('seconds').textContent=Math.ceil(shown/1000);
  if(!ms&&!G.online&&G.active===0){if(G.stage==='trump')setTrump(aiTrump(G.first5));else humanPlay(lowest(legalCards(0)).id)}
 });
 async function watchRoom(){
@@ -825,8 +826,8 @@ function botAction(g){
 function think(g,persona=0,rand=Math.random){
  const h=g.hands[g.turn],lead=g.trick.find(t=>!t.card.burn)?.card.s;
  const n=g.stage!=='play'?5:g.mode==='520'?valid520(g,g.turn).length:h.filter(c=>c.s===lead).length||h.length;
- const base=g.stage!=='play'?2100:n===1?900:n<4?1380:1850;
- return Math.min(4100,Math.round(base+persona*135+rand()*(n===1?750:1550)));
+ const base=n===1?1000:n<4?1120:1190;
+ return Math.min(3000,Math.round(base+persona*35+1800*rand()**2.6));
 }
 function reaction(g,players,memory,packs,now=Date.now(),rand=Math.random){
  if(g.trick.length!==4||now-(memory.last??-Infinity)<19500)return null;
@@ -890,6 +891,7 @@ async function load5(){
  catch{$('balance').textContent='تلاش دوباره'}
 }
 function coinInfo7(buy){
+ if(!buy)return sell8();
  popup(buy?'خرید سکه':'فروش سکه',(buy?'<p>خرید سکه فعلاً فعال نیست. برای سؤال درباره حساب با پشتیبانی تماس بگیر.</p><a href="https://t.me/MMD6525" target="_blank" rel="noopener">@MMD6525</a>':'<p>سکه فقط داخل بازی استفاده می‌شود. فروش و برداشت نقدی فعال نیست. اطلاعات بانکی ارسال نکن.</p>')+'<p><button onclick="account5()">بازگشت به سکه‌ها</button></p>')
 }
 function account5(){
@@ -1005,12 +1007,53 @@ function board6(){
  popup('برترین‌های رقابت جهانی','<p>رتبه شما · '+(wallet5.rank?fa5(wallet5.rank):'بدون رتبه')+'</p><p>برد یا باخت در میز چهار بازیکن واقعی ۳۰ امتیاز و در میز دارای ربات ۱۰ امتیاز دارد. امتیاز از صفر کمتر نمی‌شود.</p>'+
  (wallet5.board.map((x,i)=>'<div class="line"><span>'+fa5(i+1)+' · '+(x.code===wallet5.code?'شما':x.code)+'</span><b>'+league6(x.points)+' · '+fa5(x.points)+'</b></div>').join('')||'هنوز نتیجه‌ای ثبت نشده'))
 }
+async function sell8(){
+ if(!wallet5?.verified)return popup('فروش سکه','<p>برای ثبت درخواست، از داخل ربات تلگرام وارد شو.</p>');
+ try{await sync5()}catch{return toast('موجودی دریافت نشد')}
+ const w=wallet5,s=w.sale,pending=s?.status==='pending';
+ popup('فروش سکه','<p>موجودی آزاد · '+fa5(w.balance)+' سکه</p>'+
+ (s?'<p>آخرین درخواست · '+fa5(s.amount)+' سکه · '+({pending:'در انتظار بررسی',approved:'تأیید مدیر',rejected:'رد شد و سکه‌ها برگشت'})[s.status]+'</p>':'')+
+ '<p>حداقل ۱٬۰۰۰ سکه · هر سکه ۱٬۰۰۰ تومان</p><p>سکه‌ها تا بررسی مدیر رزرو می‌شوند. تأیید درخواست به معنی واریز وجه نیست.</p>'+
+ (pending?'<button onclick="sell8()">بررسی وضعیت</button>':'<input id="qty8" inputmode="numeric" placeholder="تعداد سکه" maxlength="12"><button id="max8">تمام موجودی</button><p id="sum8"></p><button class="gold5" id="send8">ثبت درخواست فروش</button>')+
+ '<p><button onclick="account5()">بازگشت به سکه‌ها</button></p>');
+ if(pending)return;
+ const q=$('qty8'),send=$('send8'),op=crypto.randomUUID();
+ function update(){
+  const val=q.value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)%16);
+  send.disabled=!/^\d+$/.test(val)||+val<1000||+val>w.balance;
+  $('sum8').textContent=send.disabled?'مقدار باید بین حداقل فروش و موجودی آزاد باشد.':fa5(+val*1000)+' تومان';
+  return +val
+ }
+ q.oninput=update;$('max8').onclick=()=>{q.value=w.balance;update()};update();
+ send.onclick=async()=>{
+  const amount=update();
+  if(send.disabled||!confirm('درخواست فروش '+fa5(amount)+' سکه و رزرو این تعداد ثبت شود؟'))return;
+  send.disabled=true;
+  try{await manage6({action:'sell',amount,op});await sell8()}catch(e){alert(e.message);await sell8()}
+ }
+}
+async function inbox8(){
+ if(!wallet5?.admin)return;
+ try{
+ const {rows}=await manage6({action:'sales'});
+ popup('درخواست‌های فروش','<p>تا ۲۵ درخواست در هر نوبت · تأیید فقط رزرو را قطعی می‌کند. پرداخت دستی است.</p>'+
+ (rows.map((r,i)=>'<section><b>'+escapeRoomText(r.name||'بازیکن')+' · '+r.code+'</b><p>'+new Date(r.at).toLocaleString('fa-IR')+' · '+fa5(r.amount)+' سکه · '+fa5(r.amount*1000)+' تومان</p><button data-ok="'+i+'">تأیید</button> <button data-no="'+i+'">رد و برگشت سکه</button></section>').join('')||'<p>درخواستی در انتظار نیست.</p>')+'<button onclick="inbox8()">تازه‌سازی</button><button onclick="admin6()">مدیریت</button>');
+ for(const btn of $('info').querySelectorAll('[data-ok],[data-no]'))btn.onclick=async()=>{
+  const r=rows[btn.dataset.ok??btn.dataset.no];
+  if(!confirm(btn.textContent+' · '+r.code+' · '+fa5(r.amount)+' سکه؟'))return;
+  btn.disabled=true;
+  try{await manage6({action:'decide',op:r.id,status:btn.dataset.ok!==undefined?'approved':'rejected'})}catch(e){alert(e.message)}
+  await inbox8()
+ }
+ }catch(e){alert(e.message)}
+}
+
 async function manage6(body){
  const res=await fetch('/api/wallet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...auth5(),...body})});
  const d=await res.json();if(!res.ok)throw Error(d.error);return d
 }
 function admin6(){
- popup('مدیریت سکه','<input id="find6" placeholder="شناسه بازی" maxlength="12"><button id="search6">جست‌وجو</button><div id="detail6"></div>');
+ popup('مدیریت سکه','<button class="gold5" onclick="inbox8()">درخواست‌های فروش</button><input id="find6" placeholder="شناسه بازی" maxlength="12"><button id="search6">جست‌وجو</button><div id="detail6"></div>');
  $('search6').onclick=async()=>{
   const code=$('find6').value.trim().toLowerCase(),box=$('detail6');
   if(!/^[a-f0-9]{12}$/.test(code)){box.textContent='شناسه بازی ۱۲ کاراکتر است';return}
@@ -1079,7 +1122,7 @@ musicLabel();
 initTelegram();load5().then(()=>{
  if(!wallet5||session)return;
  const panel=new URLSearchParams(location.search).get('panel');
- const pages={shop:()=>shop5(),admin:()=>wallet5.admin&&admin6(),wallet:account5,board:board6,profile,invite:invite6};
+ const pages={sell:sell8,shop:()=>shop5(),admin:()=>wallet5.admin&&admin6(),wallet:account5,board:board6,profile,invite:invite6};
  if(Object.hasOwn(pages,panel))pages[panel]()
 });
 </script>
