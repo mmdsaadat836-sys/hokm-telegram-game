@@ -2,7 +2,7 @@ import {admin,profiles,directory,recordMatch} from './social.js';
 import {round520,botAction,think,reaction} from './five.js';
 import {person,identity,bot,fill,start,create,enqueue,call,wallet,packs,begin,canEnter} from './club.js';
 import {legal,newRound,action,collect,view} from './game.js';
-import {telegramSignature,telegramWebhook} from './telegram.js';
+import {botAPI,telegramSignature,telegramWebhook} from './telegram.js';
 const json=(data,status=200)=>Response.json(data,{status});
 const TTL=6*60*60*1000;
 const token=()=>crypto.randomUUID()+crypto.randomUUID();
@@ -38,7 +38,7 @@ export class Room {
  fetch(req){return this.run(async()=>{
   const u=new URL(req.url);
   if(u.pathname==='/sales')return sales8(this,await req.json());
-  if(u.pathname==='/directory')return directory(this.state.storage,await req.json());
+  if(u.pathname==='/directory')return registerMember(this,await req.json());
   if(u.pathname==='/wallet')return wallet(this.state.storage,await req.json());
   if(u.pathname==='/queue')return enqueue(this,await req.json());
   if(u.pathname==='/init'&&req.method==='POST'){
@@ -121,7 +121,7 @@ export class Room {
  });}
  webSocketClose(ws){return this.run(async()=>{try{ws.close(1000,'Closed')}catch{}if(this.data){const p=this.data.players.find(p=>p.id===ws.deserializeAttachment()?.id);if(p&&!this.online(p))p.joined=Date.now();await this.save();}this.broadcast();});}
  webSocketError(ws){return this.webSocketClose(ws);}
- alarm(){return this.run(async()=>{if(!this.data)return;if(Date.now()>=this.data.expires){for(const ws of this.sockets())ws.close(1000,'Expired');await this.state.storage.deleteAll();this.data=null;return;}const d=this.data,g=d.game,now=Date.now();
+ alarm(){return this.run(async()=>{if(!this.data)return sendMembership(this);if(Date.now()>=this.data.expires){for(const ws of this.sockets())ws.close(1000,'Expired');await this.state.storage.deleteAll();this.data=null;return;}const d=this.data,g=d.game,now=Date.now();
  if(!g&&!d.world){
   d.players=d.players.map(p=>!p.bot&&!this.online(p)&&p.joined&&now>=p.joined+30000?bot(d):p);
   if(d.players.every(p=>p.bot)){this.data=null;await this.state.storage.deleteAll();return}
@@ -149,7 +149,7 @@ export class Room {
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);const path=u.pathname;
- if(path==='/api/health')return json({status:'ok',version:3,release:8,telegramConfigured:!!(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_WEBHOOK_SECRET)});
+ if(path==='/api/health')return json({status:'ok',version:3,release:9,telegramConfigured:!!(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_WEBHOOK_SECRET)});
  if(path==='/api/telegram/webhook')return telegramWebhook(req,env);
  if(path==='/api/config')return json({botUsername:'reghabathokmbot',telegramOnly:env.TELEGRAM_ONLY==='1'});
  if(path==='/api/packs')return json(packs);
@@ -202,4 +202,56 @@ async function sales8(room,b){
   else await store.delete(key)
  }
  return json({rows:rows.sort((a,b)=>a.at-b.at)})
+}
+
+// The directory serializes registration from private chats and signed Mini App launches.
+async function registerMember(room,b){
+ const s=room.state.storage;
+ if(!b.lookup&&/^tg-[1-9]\d*$/.test(b.account)&&/^[a-f0-9]{12}$/.test(b.code)){
+  const id=b.account.slice(3),key='user:'+b.code;
+  if(await admin({telegramId:id},room.env)){
+   if(await s.get('notifyOwner')!==id){
+    await s.put('notifyOwner',id);
+    await s.setAlarm(Date.now()+500)
+   }
+  }else if(!await s.get(key)){
+   const now=Date.now();
+   if(!await s.getAlarm())await s.setAlarm(now+500);
+   await s.put({[key]:b.account,['join:'+now+':'+id]:{id,code:b.code,at:now,name:b.name||'بازیکن'}})
+  }
+ }
+ return directory(s,b)
+}
+export async function sendMembership(room,fetcher=fetch){
+ const s=room.state.storage;
+ const jobs=await s.list({prefix:'join:',limit:2});
+ if(!jobs.size)return;
+ const [key,user]=jobs.entries().next().value;
+ let owner=room.env.OWNER_TELEGRAM_ID||await s.get('notifyOwner');
+ if(!owner){
+  const cursor=await s.get('notifyCursor');
+  const page=await s.list({prefix:'user:',limit:100,...(cursor?{startAfter:cursor}:{})});
+  let last;
+  for(const [k,a] of page){
+   last=k;
+   if(await admin({telegramId:a.slice(3)},room.env)){owner=a.slice(3);await s.put('notifyOwner',owner);break}
+  }
+  if(!owner){
+   if(page.size===100){await s.put('notifyCursor',last);await s.setAlarm(Date.now()+1500)}
+   return
+  }
+ }
+ if(!await admin({telegramId:owner},room.env))return;
+ const name=user.name.replace(/[\r\n\u202a-\u202e\u2066-\u2069]/g,' ');
+ const text=['👤 عضو جدید رقابت حکم',name,'شناسه تلگرام  '+user.id,'شناسه بازی  '+user.code,new Date(user.at).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})].join('\n');
+ try{
+  await botAPI(room.env.TELEGRAM_BOT_TOKEN,'sendMessage',{chat_id:owner,text,link_preview_options:{is_disabled:true}},fetcher)
+ }catch{
+  const tries=(user.tries||0)+1;
+  await s.put(key,{...user,tries});
+  await s.setAlarm(Date.now()+Math.min(3600000,5000*2**Math.min(tries,10)));
+  return
+ }
+ await s.delete(key);
+ if(jobs.size>1)await s.setAlarm(Date.now()+1250)
 }
