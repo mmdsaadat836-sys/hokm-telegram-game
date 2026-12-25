@@ -41,7 +41,7 @@ test('first contract and mandatory eight, penalty and no overtricks',()=>{
 });
 class Ctx{
  data=new Map();sockets=[];
- storage={get:async k=>structuredClone(this.data.get(k)),put:async(k,v)=>typeof k==='object'?Object.entries(k).forEach(([key,val])=>this.data.set(key,structuredClone(val))):this.data.set(k,structuredClone(v)),setAlarm:async t=>this.at=t,deleteAll:async()=>this.data.clear(),deleteAlarm:async()=>{}};
+ storage={getAlarm:async()=>this.at,get:async k=>structuredClone(this.data.get(k)),put:async(k,v)=>typeof k==='object'?Object.entries(k).forEach(([key,val])=>this.data.set(key,structuredClone(val))):this.data.set(k,structuredClone(v)),setAlarm:async t=>this.at=t,deleteAll:async()=>this.data.clear(),deleteAlarm:async()=>{}};
  blockConcurrencyWhile(f){this.ready=f()}getWebSockets(){return this.sockets}
 }
 test('wallet no free daily coins, price integrity, no double charge',async()=>{
@@ -189,4 +189,19 @@ test('bot timing one to three seconds, typical move near 1.5s',()=>{
  const g=round520();
  const times=Array.from({length:1001},(_,i)=>think(g,1,()=>i/1000));
  assert.ok(times[0]>=1000&&times.at(-1)<=3000&&Math.abs(times[500]-1500)<100)
+});
+import {sendMembership} from './worker.js';
+test('only new members trigger a private owner alert, including after retry',async()=>{
+ const c=new Ctx(),r=new Room(c,{OWNER_TELEGRAM_ID:'99',TELEGRAM_BOT_TOKEN:'fake'});
+ await c.ready;
+ c.storage.delete=async k=>c.data.delete(k);
+ c.storage.list=async({prefix})=>new Map([...c.data].filter(([k])=>k.startsWith(prefix)));
+ const register=id=>r.fetch(new Request('https://room.internal/directory',{method:'POST',body:JSON.stringify({name:'Ali',account:'tg-'+id,code:id.padStart(12,'0')})}));
+ await c.storage.put('user:000000000011','tg-11');
+ await register('11');await register('99');
+ await Promise.all([register('22'),register('22')]);
+ const messages=[],send=async(u,o)=>{messages.push(JSON.parse(o.body));return Response.json({ok:true})};
+ await sendMembership(r,async()=>Response.json({ok:false},{status:429}));
+ await sendMembership(r,send);await register('22');await sendMembership(r,send);
+ assert.equal(messages.length,1);assert.equal(messages[0].chat_id,'99');assert.match(messages[0].text,/Ali.*22/s)
 });
