@@ -56,7 +56,7 @@ export async function profiles(env,b,raw){
  const r=await call(env,'wallet:'+b.account,'wallet',{action:raw.action==='buy'?'buy':'profile',pack:raw.pack,ref,name:b.name});
  if(!r.ok)return r;
  const w=await r.json();
- const {board,rank}=b.telegramId?await request(env,'directory','directory',{code:w.code,account:b.account,points:w.points}):{board:[],rank:0};
+ const {board,rank}=b.telegramId?await request(env,'directory','directory',{code:w.code,account:b.account,name:b.name,points:w.points}):{board:[],rank:0};
  return json({...w,board,rank,admin:await admin(b,env),verified:!!b.telegramId})
 }
 export async function recordMatch(env,d){
