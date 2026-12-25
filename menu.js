@@ -26,10 +26,11 @@ export async function botMenu(msg,env,origin){
  };
  const inline=(text,...keys)=>({text,reply_markup:{inline_keyboard:keys.map(k=>[k])}});
  const play=launch('🎮 شروع بازی');
- if(!env.ROOMS||key==='play')return [inline('♠️ رقابت حکم و ۵۲۰',play)];
+ if(!env.ROOMS)return [inline('♠️ رقابت حکم و ۵۲۰',play)];
  const me={telegramId:id,account:'tg-'+id,name};
  const response=await profiles(env,me,{initData:new URLSearchParams({start_param:arg}).toString()});
  if(!response.ok)throw Error('Profile unavailable');
+ if(key==='play')return [inline('♠️ رقابت حکم و ۵۲۰',play)];
  const w=await response.json(),total=w.wins+w.losses;
  const rank=w.rank?fa(w.rank):'بدون رتبه';
  const card=['👋 سلام '+name,'🆔 شناسه بازی  '+w.code,'🏆 رتبه جهانی  '+rank+'  •  لیگ '+league(w.points)+'  •  '+fa(w.points)+' امتیاز','🪙 سکه  '+fa(w.balance),'🎮 مسابقات آنلاین  '+fa(total),'برد '+fa(w.wins)+'  •  باخت '+fa(w.losses)+'  •  '+fa(total?100*w.wins/total:0)+'٪ برد'].join('\n');
